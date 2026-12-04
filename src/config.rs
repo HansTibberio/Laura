@@ -138,7 +138,7 @@ pub const CORR_HIST_LIMIT: i32 = 1_024;
 // Divisor applied to (search score - static eval) * depth to obtain the update bonus.
 pub const CORR_BONUS_DIV: i32 = 8;
 // Divisor applied to the weighted sum of entries to obtain the correction in centipawns.
-pub const CORR_SCALE: i32 = 131_072;
+pub const CORR_SCALE: i32 = 109_227;
 // Weight of the pawn structure correction table.
 pub const CORR_WEIGHT_PAWN: i32 = 6_400;
 // Weight of each side's non-pawn material correction table.
