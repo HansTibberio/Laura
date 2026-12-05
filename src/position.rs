@@ -164,13 +164,23 @@ impl Position {
         evaluation::evaluate(&self.board)
     }
 
+    // Pawn structure key (both colors), shared by the pawn correction and pawn histories.
+    #[inline(always)]
+    pub fn pawn_key(&self) -> u64 {
+        let board: &Board = &self.board;
+        let pawns: u64 = board.pieces_bitboard[PieceType::PAWN].0;
+        hash_bitboards(&[
+            pawns & board.sides_bitboard[Color::White as usize].0,
+            pawns & board.sides_bitboard[Color::Black as usize].0,
+        ])
+    }
+
     // Keys of the position components indexed by the correction histories.
     #[inline(always)]
     pub fn corr_keys(&self) -> CorrKeys {
         let board: &Board = &self.board;
         let white: u64 = board.sides_bitboard[Color::White as usize].0;
         let black: u64 = board.sides_bitboard[Color::Black as usize].0;
-        let pawns: u64 = board.pieces_bitboard[PieceType::PAWN].0;
         let knights: u64 = board.pieces_bitboard[PieceType::KNIGHT].0;
         let bishops: u64 = board.pieces_bitboard[PieceType::BISHOP].0;
         let rooks: u64 = board.pieces_bitboard[PieceType::ROOK].0;
@@ -188,7 +198,7 @@ impl Position {
         };
 
         CorrKeys {
-            pawn: hash_bitboards(&[pawns & white, pawns & black]),
+            pawn: self.pawn_key(),
             non_pawn: [non_pawn(white), non_pawn(black)],
             minor: hash_bitboards(&[
                 knights & white,

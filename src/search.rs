@@ -465,7 +465,12 @@ impl Position {
         let mut move_count: usize = 0;
 
         let cont_keys: ContKeys = thread.cont_keys();
-        let mut picker: MovePicker = MovePicker::new(tt_move, thread, cont_keys);
+        let pawn_key: u64 = if in_check {
+            self.pawn_key()
+        } else {
+            corr_keys.pawn
+        };
+        let mut picker: MovePicker = MovePicker::new(tt_move, thread, cont_keys, pawn_key);
 
         let mut quiets_tried: TriedMoves<64> = TriedMoves::new();
         let mut caps_tried: TriedMoves<32> = TriedMoves::new();
@@ -507,6 +512,8 @@ impl Position {
                 // 9.1. History Leaf Pruning
                 // Skips quiet moves with consistently poor history scores at shallow depth,
                 // assuming they are unlikely to improve alpha.
+                // Only this move is pruned: the picker orders quiets by more than the
+                // history score, so the remaining ones may still be above the margin.
                 let hlp_margin: i32 =
                     HLP_BASE + HLP_DEPTH_MULT * depth as i32 + HLP_IMPROVING * improving as i32;
                 if depth <= HLP_MAX_DEPTH && quiet_score < -hlp_margin && !picker.is_refutation(mv)
@@ -707,6 +714,7 @@ impl Position {
                             caps_tried.as_slice(),
                             depth,
                             &cont_keys,
+                            pawn_key,
                         );
                     }
                     break;
@@ -837,7 +845,9 @@ impl Position {
         }
 
         let alpha_orig: i32 = alpha;
-        let mut picker: MovePicker = MovePicker::new_qsearch(tt_move, thread.cont_keys());
+        // Quiet moves (and so the pawn key) are only needed for check evasions.
+        let pawn_key: u64 = if in_check { self.pawn_key() } else { 0 };
+        let mut picker: MovePicker = MovePicker::new_qsearch(tt_move, thread.cont_keys(), pawn_key);
         let stand_pat: Evaluation;
 
         let raw_eval: Evaluation;

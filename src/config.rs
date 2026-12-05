@@ -129,6 +129,9 @@ pub static LMR_TABLE: LazyLock<[[i32; 64]; 64]> = LazyLock::new(|| {
 pub const KILLER_SLOTS: usize = 2;
 // Maximum absolute value allowed for history scores.
 pub const HIST_CLAMP: i32 = 16384;
+// Number of pawn-structure buckets in the pawn history (power of two).
+// 1024 buckets * 12 pieces * 64 squares * 2 bytes (i16) = 1.5 MB per thread.
+pub const PAWN_HIST_SIZE: usize = 1024;
 
 // Correction History parameters
 // Number of entries per side to move in each hashed correction table (power of two).

@@ -21,7 +21,9 @@
 
 //! Search tables for move ordering.
 
-use crate::config::{CORR_HIST_LIMIT, CORR_HIST_SIZE, HIST_CLAMP, KILLER_SLOTS, MAX_PLY};
+use crate::config::{
+    CORR_HIST_LIMIT, CORR_HIST_SIZE, HIST_CLAMP, KILLER_SLOTS, MAX_PLY, PAWN_HIST_SIZE,
+};
 use laura_core::{Color, Move, Piece, PieceType, Square};
 
 // Killer Moves
@@ -180,6 +182,56 @@ impl ContinuationHistory {
     pub fn add_score(&mut self, key: ContKey, piece: Piece, mv: Move, delta: i32) {
         let entry: &mut i32 = &mut self.table[key][piece.to_index()][mv.get_dest().to_index()];
         *entry = gravity(*entry, delta);
+    }
+}
+
+// Pawn History
+// [pawn_key % PAWN_HIST_SIZE][piece][to]. Quiet move statistics conditioned on the
+// pawn structure: pieces carry color, so the side to move is implicit in the index.
+// Entries are i16 (gravity keeps them within +-HIST_CLAMP), so twice the buckets fit
+// in the same memory: 1024 * 12 * 64 * 2 bytes = 1.5 MB per thread.
+type PawnPieceToHistory = [[i16; 64]; Piece::NUM_PIECES];
+
+#[derive(Debug)]
+pub struct PawnHistory {
+    table: Box<[PawnPieceToHistory]>,
+}
+
+const _: () = assert!(PAWN_HIST_SIZE.is_power_of_two());
+const _: () = assert!(HIST_CLAMP <= i16::MAX as i32);
+
+impl Default for PawnHistory {
+    fn default() -> Self {
+        // Allocated through a Vec so the array is never built on the stack.
+        Self {
+            table: vec![[[0; 64]; Piece::NUM_PIECES]; PAWN_HIST_SIZE].into_boxed_slice(),
+        }
+    }
+}
+
+impl PawnHistory {
+    #[inline(always)]
+    fn index(pawn_key: u64) -> usize {
+        pawn_key as usize & (PAWN_HIST_SIZE - 1)
+    }
+
+    #[inline(always)]
+    pub fn get_score(&self, pawn_key: u64, piece: Piece, mv: Move) -> i32 {
+        unsafe {
+            *self
+                .table
+                .get_unchecked(Self::index(pawn_key))
+                .get_unchecked(piece.to_index())
+                .get_unchecked(mv.get_dest().to_index()) as i32
+        }
+    }
+
+    // Same gravity as the i32 tables, computed in i32 and stored back as i16.
+    #[inline(always)]
+    pub fn add_score(&mut self, pawn_key: u64, piece: Piece, mv: Move, delta: i32) {
+        let entry: &mut i16 =
+            &mut self.table[Self::index(pawn_key)][piece.to_index()][mv.get_dest().to_index()];
+        *entry = gravity(*entry as i32, delta) as i16;
     }
 }
 

@@ -28,7 +28,7 @@ use crate::config::{
 use crate::search::{Evaluation, Score};
 use crate::tables::{
     CaptureHistory, ContKey, ContinuationCorrectionHistory, ContinuationHistory, CorrKeys,
-    CorrectionHistory, CountermoveTable, HistoryTable, calculate_bonus,
+    CorrectionHistory, CountermoveTable, HistoryTable, PawnHistory, calculate_bonus,
 };
 use crate::{
     TimeManager,
@@ -145,6 +145,7 @@ pub struct Thread {
     pub history: HistoryTable,
     pub capture_history: CaptureHistory,
     pub continuation_history: ContinuationHistory,
+    pub pawn_history: PawnHistory,
     pub countermoves: CountermoveTable,
 
     pub pawn_corr: CorrectionHistory,
@@ -181,6 +182,7 @@ impl Thread {
             capture_history: CaptureHistory::default(),
             completed: 0,
             continuation_history: ContinuationHistory::default(),
+            pawn_history: PawnHistory::default(),
             countermoves: CountermoveTable::default(),
             pawn_corr: CorrectionHistory::default(),
             non_pawn_corr: [CorrectionHistory::default(), CorrectionHistory::default()],
@@ -264,8 +266,10 @@ impl Thread {
             .and_then(|(piece, mv)| self.countermoves.get(piece, mv.get_dest()))
     }
 
-    // Combined quiet-move score used for ordering, pruning and LMR.
+    // Combined quiet-move history used for ordering, pruning and LMR.
     // The 4-ply context is weighted at half, as it is a weaker predictor (or not).
+    // The pawn history is added by the MovePicker for ordering only, so the HLP and
+    // LMR thresholds keep the scale they were tuned for.
     #[inline(always)]
     pub fn quiet_score(&self, side: Color, piece: Piece, mv: Move, keys: &ContKeys) -> i32 {
         let mut score: i32 = self.history.get_score(mv, side);
@@ -362,18 +366,23 @@ impl Thread {
         captures: &[TriedMove],
         depth: usize,
         keys: &ContKeys,
+        pawn_key: u64,
     ) {
         let bonus: i32 = calculate_bonus(depth as i32);
 
         if best_is_quiet {
-            // Butterfly + continuation: bonus to the cutoff move, malus to the rest.
+            // Butterfly + continuation + pawn: bonus to the cutoff move, malus to the rest.
             self.history.add_score(best.mv, side, bonus);
+            self.pawn_history
+                .add_score(pawn_key, best.piece, best.mv, bonus);
             for key in keys.iter().flatten() {
                 self.continuation_history
                     .add_score(*key, best.piece, best.mv, bonus);
             }
             for tried in quiets {
                 self.history.add_score(tried.mv, side, -bonus);
+                self.pawn_history
+                    .add_score(pawn_key, tried.piece, tried.mv, -bonus);
                 for key in keys.iter().flatten() {
                     self.continuation_history
                         .add_score(*key, tried.piece, tried.mv, -bonus);
