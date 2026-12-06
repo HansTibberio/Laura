@@ -317,6 +317,7 @@ pub fn uci_loop(receiver: Receiver<Result<UCICommand, UCIError>>, stop: Arc<Atom
                 position.set_board(Board::default());
                 position.set_game(Vec::new());
                 ttable.clear(threadpool.threads);
+                threadpool.clear();
             }
             Ok(UCICommand::Position(board, history)) => {
                 position.set_board(board);
