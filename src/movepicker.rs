@@ -26,23 +26,23 @@
 //!   2. Good captures   (MVV + capture history, SEE >= 0, lazy SEE at pick time)
 //!   3. Killer 1, Killer 2
 //!   4. Countermove
-//!   5. Quiets          (butterfly + continuation history 1/2/4 plies + pawn history)
+//!   5. Quiets          (butterfly + continuation 1/2/4 + pawn history + safe checks)
 //!   6. Bad captures    (in the same MVV + capture history order)
 //!
 //! All moves live in a single buffer: captures at [0, cap_end), quiets after them.
 //! Captures failing SEE are moved down to [0, bad_end), which never overlaps
 //! with the captures still pending selection.
 
+use crate::config::{MVV_WEIGHT, QUIET_CHECK_BONUS};
 use crate::sse::SEE;
 use crate::thread::{ContKeys, Thread};
 use laura_core::{
-    Board, Color, Move, MoveList, MoveType, Piece, PieceType, quiet_moves, tactical_moves,
+    BitBoard, Board, Color, Move, MoveList, MoveType, Piece, PieceType, Square, get_between,
+    get_bishop_attacks, get_bishop_rays, get_knight_attacks, get_pawn_attacks, get_rook_attacks,
+    get_rook_rays, quiet_moves, tactical_moves,
 };
 
 const MAX_MOVES: usize = 256;
-
-// Weight of the victim value against capture history in capture ordering.
-const MVV_WEIGHT: i32 = 16;
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Debug)]
 pub enum Stage {
@@ -98,6 +98,91 @@ pub fn captured_type(board: &Board, mv: Move) -> PieceType {
         }
     } else {
         PieceType::King
+    }
+}
+
+// Squares strictly between two aligned squares (laura_core's table includes the destination).
+#[inline(always)]
+fn between(a: Square, b: Square) -> BitBoard {
+    get_between(a, b).pop_square(b)
+}
+
+// Squares from which each of our piece types checks the enemy king, and our pieces
+// whose departure discovers a check.
+struct Checks {
+    king: Square,
+    // Indexed by PieceType; kings never give direct check.
+    squares: [BitBoard; 6],
+    discoverers: BitBoard,
+}
+
+impl Checks {
+    fn new(board: &Board, occupied: BitBoard) -> Self {
+        let king: Square = board.enemy_king().to_square().unwrap();
+        let bishop: BitBoard = get_bishop_attacks(king, occupied);
+        let rook: BitBoard = get_rook_attacks(king, occupied);
+
+        // A single friendly piece between one of our sliders and the enemy king.
+        let ours: BitBoard = board.allied_presence();
+        let snipers: BitBoard = (board.allied_bishops() | board.allied_queens())
+            & get_bishop_rays(king)
+            | (board.allied_rooks() | board.allied_queens()) & get_rook_rays(king);
+        let mut discoverers: BitBoard = BitBoard::EMPTY;
+        for sniper in snipers {
+            let blockers: BitBoard = between(sniper, king) & occupied;
+            if blockers.count_bits() == 1 && !(blockers & ours).is_empty() {
+                discoverers |= blockers;
+            }
+        }
+
+        Self {
+            king,
+            squares: [
+                get_pawn_attacks(!board.side(), king),
+                get_knight_attacks(king),
+                bishop,
+                rook,
+                bishop | rook,
+                BitBoard::EMPTY,
+            ],
+            discoverers,
+        }
+    }
+
+    // Whether a quiet, non-promotion, non-castling move checks the enemy king.
+    // A discovered check is verified on the post-move occupancy, since the moved
+    // piece may stay on the line it was blocking.
+    #[inline(always)]
+    fn gives_check(&self, board: &Board, mv: Move, piece_type: PieceType) -> bool {
+        if self.squares[piece_type as usize].get_square(mv.get_dest()) {
+            return true;
+        }
+        if !self.discoverers.get_square(mv.get_src()) {
+            return false;
+        }
+        let occupied: BitBoard = board
+            .combined_bitboard()
+            .pop_square(mv.get_src())
+            .set_square(mv.get_dest());
+        let sliders: BitBoard = get_bishop_attacks(self.king, occupied)
+            & (board.allied_bishops() | board.allied_queens())
+            | get_rook_attacks(self.king, occupied)
+                & (board.allied_rooks() | board.allied_queens());
+        !sliders.pop_square(mv.get_src()).is_empty()
+    }
+
+    // Bonus for safe quiet checks. Promotions and castling keep their usual score.
+    #[inline(always)]
+    fn bonus(&self, board: &Board, mv: Move, piece_type: PieceType) -> i32 {
+        if !mv.is_promotion()
+            && !mv.is_castle()
+            && self.gives_check(board, mv, piece_type)
+            && SEE::see(board, mv, 0)
+        {
+            QUIET_CHECK_BONUS
+        } else {
+            0
+        }
     }
 }
 
@@ -313,19 +398,21 @@ impl MovePicker {
     }
 
     // Quiet moves (incl. double pushes, castling and underpromotions),
-    // scored by butterfly + continuation history (quiet_score) + pawn history.
-    // The pawn history only affects ordering, not HLP or LMR.
+    // scored by butterfly + continuation history (quiet_score), pawn history and
+    // the safe check bonus. Pawn history and checks only affect ordering, not HLP or LMR.
     #[allow(semicolon_in_expressions_from_non_local_macros)]
     fn generate_quiets(&mut self, board: &Board, thread: &Thread) {
         let quiets: MoveList = quiet_moves!(board);
         let side: Color = board.side();
+        let checks: Checks = Checks::new(board, board.combined_bitboard());
         let mut len: usize = self.cap_end;
 
         for &mv in quiets.iter() {
             let piece: Piece = moving_piece(board, mv);
             self.moves[len] = mv;
             self.scores[len] = thread.quiet_score(side, piece, mv, &self.cont_keys)
-                + thread.pawn_history.get_score(self.pawn_key, piece, mv);
+                + thread.pawn_history.get_score(self.pawn_key, piece, mv)
+                + checks.bonus(board, mv, piece.piece_type());
             len += 1;
         }
 

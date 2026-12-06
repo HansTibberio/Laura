@@ -133,6 +133,11 @@ pub const HIST_CLAMP: i32 = 16384;
 // 1024 buckets * 12 pieces * 64 squares * 2 bytes (i16) = 1.5 MB per thread.
 pub const PAWN_HIST_SIZE: usize = 1024;
 
+// Ordering bonus for a quiet move that gives check without losing material (SEE >= 0).
+pub const QUIET_CHECK_BONUS: i32 = 16384;
+// Weight of the victim value against capture history in capture ordering.
+pub const MVV_WEIGHT: i32 = 16;
+
 // Correction History parameters
 // Number of entries per side to move in each hashed correction table (power of two).
 pub const CORR_HIST_SIZE: usize = 16_384;
