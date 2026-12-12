@@ -22,7 +22,8 @@
 //! Search tables for move ordering.
 
 use crate::config::{
-    CORR_HIST_LIMIT, CORR_HIST_SIZE, HIST_CLAMP, KILLER_SLOTS, MAX_PLY, PAWN_HIST_SIZE,
+    CORR_HIST_LIMIT, CORR_HIST_SIZE, HIST_CLAMP, HIST_DEPTH_MAX, KILLER_SLOTS, MAX_PLY,
+    PAWN_HIST_SIZE, QUIET_BONUS_MULT, QUIET_MALUS_MULT,
 };
 use laura_core::{BitBoard, Color, Move, Piece, PieceType, Square};
 
@@ -77,7 +78,7 @@ impl HistoryTable {
     // Updates the move that causes the beta cutoff
     #[inline(always)]
     pub fn update_cutoff(&mut self, mv: Move, depth: usize, color: Color, threats: BitBoard) {
-        let bonus: i32 = calculate_bonus(depth as i32);
+        let bonus: i32 = history_bonus(depth as i32, QUIET_BONUS_MULT);
         self.add_score(mv, color, threats, bonus);
     }
 
@@ -90,7 +91,7 @@ impl HistoryTable {
         color: Color,
         threats: BitBoard,
     ) {
-        let penalty: i32 = -calculate_bonus(depth as i32);
+        let penalty: i32 = -history_bonus(depth as i32, QUIET_MALUS_MULT);
         for &mv in quiets {
             self.add_score(mv, color, threats, penalty);
         }
@@ -373,8 +374,10 @@ fn gravity(old: i32, delta: i32) -> i32 {
     (old + delta - (old * delta.abs()) / HIST_CLAMP).clamp(-HIST_CLAMP, HIST_CLAMP)
 }
 
+// History update size for a cutoff at this depth: mult * (d * d + 2 * d - 2),
+// with d capped at HIST_DEPTH_MAX. Each table passes its own bonus or malus multiplier.
 #[inline(always)]
-pub fn calculate_bonus(depth: i32) -> i32 {
-    let depth: i32 = depth.min(12);
-    (18) * (depth * depth + (2 * depth) - 2)
+pub fn history_bonus(depth: i32, mult: i32) -> i32 {
+    let depth: i32 = depth.min(HIST_DEPTH_MAX);
+    mult * (depth * depth + (2 * depth) - 2)
 }

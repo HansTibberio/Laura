@@ -22,13 +22,15 @@
 //! Thread management for parallel search.
 
 use crate::config::{
-    CORR_BONUS_DIV, CORR_HIST_LIMIT, CORR_SCALE, CORR_WEIGHT_CONT, CORR_WEIGHT_MAJOR,
-    CORR_WEIGHT_MINOR, CORR_WEIGHT_NON_PAWN, CORR_WEIGHT_PAWN, MAX_MATE, MAX_PLY, MOVE_OVERHEAD,
+    CAPT_BONUS_MULT, CAPT_MALUS_MULT, CONT_BONUS_MULT, CONT_MALUS_MULT, CORR_BONUS_DIV,
+    CORR_HIST_LIMIT, CORR_SCALE, CORR_WEIGHT_CONT, CORR_WEIGHT_MAJOR, CORR_WEIGHT_MINOR,
+    CORR_WEIGHT_NON_PAWN, CORR_WEIGHT_PAWN, MAX_MATE, MAX_PLY, MOVE_OVERHEAD, PAWN_BONUS_MULT,
+    PAWN_MALUS_MULT, QUIET_BONUS_MULT, QUIET_MALUS_MULT,
 };
 use crate::search::{Evaluation, Score};
 use crate::tables::{
     CaptureHistory, ContKey, ContinuationCorrectionHistory, ContinuationHistory, CorrKeys,
-    CorrectionHistory, CountermoveTable, HistoryTable, PawnHistory, calculate_bonus,
+    CorrectionHistory, CountermoveTable, HistoryTable, PawnHistory, history_bonus,
 };
 use crate::{
     TimeManager,
@@ -376,24 +378,33 @@ impl Thread {
         pawn_key: u64,
         threats: BitBoard,
     ) {
-        let bonus: i32 = calculate_bonus(depth as i32);
+        let depth: i32 = depth as i32;
 
         if best_is_quiet {
-            // Butterfly + continuation + pawn: bonus to the cutoff move, malus to the rest.
-            self.history.add_score(best.mv, side, threats, bonus);
+            // Butterfly + continuation + pawn: bonus to the cutoff move, malus to the rest,
+            // each table with its own size.
+            let quiet_bonus: i32 = history_bonus(depth, QUIET_BONUS_MULT);
+            let pawn_bonus: i32 = history_bonus(depth, PAWN_BONUS_MULT);
+            let cont_bonus: i32 = history_bonus(depth, CONT_BONUS_MULT);
+            self.history.add_score(best.mv, side, threats, quiet_bonus);
             self.pawn_history
-                .add_score(pawn_key, best.piece, best.mv, bonus);
+                .add_score(pawn_key, best.piece, best.mv, pawn_bonus);
             for key in keys.iter().flatten() {
                 self.continuation_history
-                    .add_score(*key, best.piece, best.mv, bonus);
+                    .add_score(*key, best.piece, best.mv, cont_bonus);
             }
+
+            let quiet_malus: i32 = history_bonus(depth, QUIET_MALUS_MULT);
+            let pawn_malus: i32 = history_bonus(depth, PAWN_MALUS_MULT);
+            let cont_malus: i32 = history_bonus(depth, CONT_MALUS_MULT);
             for tried in quiets {
-                self.history.add_score(tried.mv, side, threats, -bonus);
+                self.history
+                    .add_score(tried.mv, side, threats, -quiet_malus);
                 self.pawn_history
-                    .add_score(pawn_key, tried.piece, tried.mv, -bonus);
+                    .add_score(pawn_key, tried.piece, tried.mv, -pawn_malus);
                 for key in keys.iter().flatten() {
                     self.continuation_history
-                        .add_score(*key, tried.piece, tried.mv, -bonus);
+                        .add_score(*key, tried.piece, tried.mv, -cont_malus);
                 }
             }
 
@@ -404,14 +415,16 @@ impl Thread {
                     .store(prev_piece, prev_mv.get_dest(), best.mv);
             }
         } else {
+            let capt_bonus: i32 = history_bonus(depth, CAPT_BONUS_MULT);
             self.capture_history
-                .add_score(best.piece, best.mv, best.captured, bonus);
+                .add_score(best.piece, best.mv, best.captured, capt_bonus);
         }
 
         // Captures that were searched and failed to cut are always penalised.
+        let capt_malus: i32 = history_bonus(depth, CAPT_MALUS_MULT);
         for tried in captures {
             self.capture_history
-                .add_score(tried.piece, tried.mv, tried.captured, -bonus);
+                .add_score(tried.piece, tried.mv, tried.captured, -capt_malus);
         }
     }
 }

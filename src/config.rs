@@ -129,6 +129,20 @@ pub static LMR_TABLE: LazyLock<[[i32; 64]; 64]> = LazyLock::new(|| {
 pub const KILLER_SLOTS: usize = 2;
 // Maximum absolute value allowed for history scores.
 pub const HIST_CLAMP: i32 = 16384;
+// History updates after a beta cutoff: MULT * (d * d + 2 * d - 2), d = min(depth, HIST_DEPTH_MAX).
+pub const HIST_DEPTH_MAX: i32 = 12;
+// Butterfly (threat-indexed) history.
+pub const QUIET_BONUS_MULT: i32 = 18;
+pub const QUIET_MALUS_MULT: i32 = 18;
+// Pawn history.
+pub const PAWN_BONUS_MULT: i32 = 18;
+pub const PAWN_MALUS_MULT: i32 = 18;
+// Continuation history (1, 2 and 4 plies).
+pub const CONT_BONUS_MULT: i32 = 18;
+pub const CONT_MALUS_MULT: i32 = 18;
+// Capture history.
+pub const CAPT_BONUS_MULT: i32 = 18;
+pub const CAPT_MALUS_MULT: i32 = 18;
 // Number of pawn-structure buckets in the pawn history (power of two).
 // 1024 buckets * 12 pieces * 64 squares * 2 bytes (i16) = 1.5 MB per thread.
 pub const PAWN_HIST_SIZE: usize = 1024;
