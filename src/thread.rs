@@ -38,7 +38,7 @@ use crate::{
     timer::TimeControl,
     transposition::TranspositionTable,
 };
-use laura_core::{Color, Move, MoveList, Piece, PieceType, Square, legal_moves};
+use laura_core::{BitBoard, Color, Move, MoveList, Piece, PieceType, Square, legal_moves};
 use std::{
     collections::HashMap,
     iter::once,
@@ -271,8 +271,15 @@ impl Thread {
     // The pawn history is added by the MovePicker for ordering only, so the HLP and
     // LMR thresholds keep the scale they were tuned for.
     #[inline(always)]
-    pub fn quiet_score(&self, side: Color, piece: Piece, mv: Move, keys: &ContKeys) -> i32 {
-        let mut score: i32 = self.history.get_score(mv, side);
+    pub fn quiet_score(
+        &self,
+        side: Color,
+        piece: Piece,
+        mv: Move,
+        keys: &ContKeys,
+        threats: BitBoard,
+    ) -> i32 {
+        let mut score: i32 = self.history.get_score(mv, side, threats);
         if let Some(key) = keys[0] {
             score += self.continuation_history.get_score(key, piece, mv);
         }
@@ -367,12 +374,13 @@ impl Thread {
         depth: usize,
         keys: &ContKeys,
         pawn_key: u64,
+        threats: BitBoard,
     ) {
         let bonus: i32 = calculate_bonus(depth as i32);
 
         if best_is_quiet {
             // Butterfly + continuation + pawn: bonus to the cutoff move, malus to the rest.
-            self.history.add_score(best.mv, side, bonus);
+            self.history.add_score(best.mv, side, threats, bonus);
             self.pawn_history
                 .add_score(pawn_key, best.piece, best.mv, bonus);
             for key in keys.iter().flatten() {
@@ -380,7 +388,7 @@ impl Thread {
                     .add_score(*key, best.piece, best.mv, bonus);
             }
             for tried in quiets {
-                self.history.add_score(tried.mv, side, -bonus);
+                self.history.add_score(tried.mv, side, threats, -bonus);
                 self.pawn_history
                     .add_score(pawn_key, tried.piece, tried.mv, -bonus);
                 for key in keys.iter().flatten() {

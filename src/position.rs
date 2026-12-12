@@ -22,7 +22,10 @@
 //! Position management.
 
 use crate::{evaluation, tables::CorrKeys, thread::Thread};
-use laura_core::{AllMoves, BitBoard, Board, Color, Move, Piece, PieceType, enumerate_legal_moves};
+use laura_core::{
+    AllMoves, BitBoard, Board, Color, Move, Piece, PieceType, enumerate_legal_moves,
+    get_bishop_attacks, get_king_attacks, get_knight_attacks, get_rook_attacks,
+};
 use std::{
     mem::replace,
     time::{Duration, Instant},
@@ -173,6 +176,30 @@ impl Position {
             pawns & board.sides_bitboard[Color::White as usize].0,
             pawns & board.sides_bitboard[Color::Black as usize].0,
         ])
+    }
+
+    // Squares attacked by the side not to move, used to index the butterfly history.
+    #[inline(always)]
+    pub fn threats(&self) -> BitBoard {
+        let board: &Board = &self.board;
+        let them: Color = !board.side();
+        let occupied: BitBoard = board.combined_bitboard();
+        let pawns: BitBoard = board.enemy_pawns();
+
+        let mut threats: BitBoard = pawns.up_left(them) | pawns.up_right(them);
+        for square in board.enemy_knights() {
+            threats |= get_knight_attacks(square);
+        }
+        for square in board.enemy_bishops() | board.enemy_queens() {
+            threats |= get_bishop_attacks(square, occupied);
+        }
+        for square in board.enemy_rooks() | board.enemy_queens() {
+            threats |= get_rook_attacks(square, occupied);
+        }
+        if let Some(king) = board.enemy_king().to_square() {
+            threats |= get_king_attacks(king);
+        }
+        threats
     }
 
     // Keys of the position components indexed by the correction histories.

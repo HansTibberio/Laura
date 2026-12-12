@@ -24,7 +24,7 @@
 use crate::config::{
     CORR_HIST_LIMIT, CORR_HIST_SIZE, HIST_CLAMP, KILLER_SLOTS, MAX_PLY, PAWN_HIST_SIZE,
 };
-use laura_core::{Color, Move, Piece, PieceType, Square};
+use laura_core::{BitBoard, Color, Move, Piece, PieceType, Square};
 
 // Killer Moves
 #[derive(Debug)]
@@ -56,55 +56,66 @@ impl KillerMoves {
 }
 
 // History Table
+// Butterfly history indexed by threats: [side_to_move][from attacked][to attacked][from][to].
+// The two bits tell whether the origin and the destination are attacked by the opponent,
+// so escapes, safe moves and moves that offer the piece keep separate statistics.
+// 2 * 2 * 2 * 64 * 64 * 4 bytes = 128 KB per thread.
 #[derive(Debug, Copy, Clone)]
 pub struct HistoryTable {
-    // [side_to_move][from_square][to_square]
-    table: [[[i32; 64]; 64]; 2],
+    table: [[[[[i32; 64]; 64]; 2]; 2]; 2],
 }
 
 impl Default for HistoryTable {
     fn default() -> Self {
         Self {
-            table: [[[0; 64]; 64]; 2],
+            table: [[[[[0; 64]; 64]; 2]; 2]; 2],
         }
     }
 }
 
 impl HistoryTable {
-    // Updates de move that causes the beta cutoff
+    // Updates the move that causes the beta cutoff
     #[inline(always)]
-    pub fn update_cutoff(&mut self, mv: Move, depth: usize, color: Color) {
+    pub fn update_cutoff(&mut self, mv: Move, depth: usize, color: Color, threats: BitBoard) {
         let bonus: i32 = calculate_bonus(depth as i32);
-        self.add_score(mv, color, bonus);
+        self.add_score(mv, color, threats, bonus);
     }
 
     // Penalizes the moves that were searched but didn't cause a beta cutoff
     #[inline(always)]
-    pub fn update_non_cutoffs(&mut self, quiets: &[Move], depth: usize, color: Color) {
+    pub fn update_non_cutoffs(
+        &mut self,
+        quiets: &[Move],
+        depth: usize,
+        color: Color,
+        threats: BitBoard,
+    ) {
         let penalty: i32 = -calculate_bonus(depth as i32);
         for &mv in quiets {
-            self.add_score(mv, color, penalty);
+            self.add_score(mv, color, threats, penalty);
         }
     }
 
-    // Gets the score of a Move
+    // Gets the score of a Move, threats are the squares attacked by the opponent.
     #[inline(always)]
-    pub fn get_score(&self, mv: Move, color: Color) -> i32 {
-        let color_idx: usize = color as usize;
+    pub fn get_score(&self, mv: Move, color: Color, threats: BitBoard) -> i32 {
         let from: usize = mv.get_src() as usize;
         let to: usize = mv.get_dest() as usize;
+        let from_attacked: usize = threats.get_square(mv.get_src()) as usize;
+        let to_attacked: usize = threats.get_square(mv.get_dest()) as usize;
 
-        self.table[color_idx][from][to]
+        self.table[color as usize][from_attacked][to_attacked][from][to]
     }
 
     // Adds a score (bonus or penalties) to a move
     #[inline(always)]
-    pub fn add_score(&mut self, mv: Move, color: Color, delta: i32) {
-        let color_idx: usize = color as usize;
+    pub fn add_score(&mut self, mv: Move, color: Color, threats: BitBoard, delta: i32) {
         let from: usize = mv.get_src() as usize;
         let to: usize = mv.get_dest() as usize;
+        let from_attacked: usize = threats.get_square(mv.get_src()) as usize;
+        let to_attacked: usize = threats.get_square(mv.get_dest()) as usize;
 
-        let entry: &mut i32 = &mut self.table[color_idx][from][to];
+        let entry: &mut i32 = &mut self.table[color as usize][from_attacked][to_attacked][from][to];
         *entry = gravity(*entry, delta);
     }
 }

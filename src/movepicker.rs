@@ -26,7 +26,7 @@
 //!   2. Good captures   (MVV + capture history, SEE >= 0, lazy SEE at pick time)
 //!   3. Killer 1, Killer 2
 //!   4. Countermove
-//!   5. Quiets          (butterfly + continuation 1/2/4 + pawn history + safe checks)
+//!   5. Quiets          (threat-indexed butterfly + continuation 1/2/4 + pawn + safe checks)
 //!   6. Bad captures    (in the same MVV + capture history order)
 //!
 //! All moves live in a single buffer: captures at [0, cap_end), quiets after them.
@@ -66,6 +66,7 @@ pub struct MovePicker {
     counter: Move,
     cont_keys: ContKeys,
     pawn_key: u64,
+    threats: BitBoard,
 
     moves: [Move; MAX_MOVES],
     scores: [i32; MAX_MOVES],
@@ -188,7 +189,13 @@ impl Checks {
 
 impl MovePicker {
     // Picker for the main search: uses killers, countermove and continuation history.
-    pub fn new(tt_move: Option<Move>, thread: &Thread, cont_keys: ContKeys, pawn_key: u64) -> Self {
+    pub fn new(
+        tt_move: Option<Move>,
+        thread: &Thread,
+        cont_keys: ContKeys,
+        pawn_key: u64,
+        threats: BitBoard,
+    ) -> Self {
         let killers: [Option<Move>; 2] = thread.killer.get(thread.ply);
         Self::build(
             tt_move,
@@ -199,18 +206,25 @@ impl MovePicker {
             thread.countermove().unwrap_or(Move::null()),
             cont_keys,
             pawn_key,
+            threats,
         )
     }
 
     // Picker for quiescence: no refutation moves. Quiets are only generated
     // when skip_quiets stays false (check evasions).
-    pub fn new_qsearch(tt_move: Option<Move>, cont_keys: ContKeys, pawn_key: u64) -> Self {
+    pub fn new_qsearch(
+        tt_move: Option<Move>,
+        cont_keys: ContKeys,
+        pawn_key: u64,
+        threats: BitBoard,
+    ) -> Self {
         Self::build(
             tt_move,
             [Move::null(); 2],
             Move::null(),
             cont_keys,
             pawn_key,
+            threats,
         )
     }
 
@@ -220,6 +234,7 @@ impl MovePicker {
         counter: Move,
         cont_keys: ContKeys,
         pawn_key: u64,
+        threats: BitBoard,
     ) -> Self {
         let tt_move: Move = tt_move.unwrap_or(Move::null());
 
@@ -247,6 +262,7 @@ impl MovePicker {
             counter,
             cont_keys,
             pawn_key,
+            threats,
             moves: [Move::null(); MAX_MOVES],
             scores: [0; MAX_MOVES],
             cur: 0,
@@ -410,7 +426,7 @@ impl MovePicker {
         for &mv in quiets.iter() {
             let piece: Piece = moving_piece(board, mv);
             self.moves[len] = mv;
-            self.scores[len] = thread.quiet_score(side, piece, mv, &self.cont_keys)
+            self.scores[len] = thread.quiet_score(side, piece, mv, &self.cont_keys, self.threats)
                 + thread.pawn_history.get_score(self.pawn_key, piece, mv)
                 + checks.bonus(board, mv, piece.piece_type());
             len += 1;
@@ -453,7 +469,7 @@ mod test {
     use crate::sse::SEE;
     use crate::thread::Thread;
     use crate::timer::{TimeControl, TimeManager};
-    use laura_core::{AllMoves, Board, Move, gen_moves};
+    use laura_core::{AllMoves, BitBoard, Board, Move, gen_moves};
     use std::str::FromStr;
     use std::sync::{
         Arc,
@@ -474,7 +490,8 @@ mod test {
     }
 
     fn all_picked(board: &Board, tt: Option<Move>, thread: &Thread) -> Vec<(Move, Stage)> {
-        let mut picker: MovePicker = MovePicker::new(tt, thread, thread.cont_keys(), 0);
+        let mut picker: MovePicker =
+            MovePicker::new(tt, thread, thread.cont_keys(), 0, BitBoard::EMPTY);
         let mut out = Vec::new();
         while let Some(mv) = picker.next(board, thread) {
             out.push((mv, picker.stage()));
@@ -557,7 +574,8 @@ mod test {
     fn qsearch_skips_quiets() {
         let board: Board = Board::from_str("4k3/4p3/8/1p1p4/r3Q3/8/8/4K3 w - - 0 1").unwrap();
         let thread: Thread = thread();
-        let mut picker: MovePicker = MovePicker::new_qsearch(None, thread.cont_keys(), 0);
+        let mut picker: MovePicker =
+            MovePicker::new_qsearch(None, thread.cont_keys(), 0, BitBoard::EMPTY);
         picker.skip_quiets = true;
         while let Some(mv) = picker.next(&board, &thread) {
             assert!(mv.is_capture() || mv.is_promotion());

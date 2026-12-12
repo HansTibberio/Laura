@@ -38,7 +38,7 @@ use crate::{
     transposition::{BoundType, EntryHit, TranspositionTable},
     wdl::{to_cp, wdl, wdl_material},
 };
-use laura_core::{Board, Move, MoveType, Piece, PieceType};
+use laura_core::{BitBoard, Board, Move, MoveType, Piece, PieceType};
 use std::fmt;
 
 pub type Score = i32;
@@ -470,7 +470,9 @@ impl Position {
         } else {
             corr_keys.pawn
         };
-        let mut picker: MovePicker = MovePicker::new(tt_move, thread, cont_keys, pawn_key);
+
+        let threats: BitBoard = self.threats();
+        let mut picker: MovePicker = MovePicker::new(tt_move, thread, cont_keys, pawn_key, threats);
 
         let mut quiets_tried: TriedMoves<64> = TriedMoves::new();
         let mut caps_tried: TriedMoves<32> = TriedMoves::new();
@@ -491,7 +493,7 @@ impl Position {
             let is_tactical: bool = !is_quiet && !mv.is_underpromotion();
             let piece: Piece = moving_piece(&board, mv);
             let quiet_score: i32 = if is_quiet {
-                thread.quiet_score(board.side(), piece, mv, &cont_keys)
+                thread.quiet_score(board.side(), piece, mv, &cont_keys, threats)
             } else {
                 0
             };
@@ -715,6 +717,7 @@ impl Position {
                             depth,
                             &cont_keys,
                             pawn_key,
+                            threats,
                         );
                     }
                     break;
@@ -845,9 +848,14 @@ impl Position {
         }
 
         let alpha_orig: i32 = alpha;
-        // Quiet moves (and so the pawn key) are only needed for check evasions.
-        let pawn_key: u64 = if in_check { self.pawn_key() } else { 0 };
-        let mut picker: MovePicker = MovePicker::new_qsearch(tt_move, thread.cont_keys(), pawn_key);
+        // Quiet moves (and so the pawn key and threats) are only needed for check evasions.
+        let (pawn_key, threats): (u64, BitBoard) = if in_check {
+            (self.pawn_key(), self.threats())
+        } else {
+            (0, BitBoard::EMPTY)
+        };
+        let mut picker: MovePicker =
+            MovePicker::new_qsearch(tt_move, thread.cont_keys(), pawn_key, threats);
         let stand_pat: Evaluation;
 
         let raw_eval: Evaluation;
