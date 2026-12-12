@@ -32,7 +32,7 @@ use crate::{
     movepicker::MovePicker,
     movepicker::{captured_type, moving_piece},
     position::Position,
-    sse::SEE,
+    see::SEE,
     tables::CorrKeys,
     thread::{ContKeys, Thread, TriedMove, TriedMoves},
     transposition::{BoundType, EntryHit, TranspositionTable},

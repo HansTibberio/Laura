@@ -21,7 +21,7 @@
 
 use laura_core::{
     BitBoard, Board, Color, Move, MoveType, Piece, PieceType, Square, get_bishop_attacks,
-    get_rook_attacks,
+    get_king_attacks, get_knight_attacks, get_pawn_attacks, get_rook_attacks,
 };
 
 /// Static Exchange Evaluation
@@ -84,8 +84,16 @@ impl SEE {
             occupancies = occupancies.pop_square(en_passant_square);
         }
 
-        // Get all pieces covering the exchange square and start exchanging
-        let mut attackers: BitBoard = board.attackers(dest, occupancies) & occupancies;
+        // Get all pieces of both sides covering the exchange square and start exchanging.
+        let white_pawns: BitBoard = board.pawns() & board.sides_bitboard[Color::White as usize];
+        let black_pawns: BitBoard = board.pawns() & board.sides_bitboard[Color::Black as usize];
+        let mut attackers: BitBoard = (board.knights() & get_knight_attacks(dest)
+            | board.kings() & get_king_attacks(dest)
+            | diagonals & get_bishop_attacks(dest, occupancies)
+            | linnears & get_rook_attacks(dest, occupancies)
+            | white_pawns & get_pawn_attacks(Color::Black, dest)
+            | black_pawns & get_pawn_attacks(Color::White, dest))
+            & occupancies;
         let mut side_to_move: Color = !board.side();
 
         loop {

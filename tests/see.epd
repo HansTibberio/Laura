@@ -31,4 +31,8 @@ r2qk1nr/pp2ppbp/2b3p1/2p1p3/8/2N2N2/PPPP1PPP/R1BQR1K1 w kq - 0 1; f3e5; true
 3r3k/3r4/2n1n3/8/3p4/2PR4/1B1Q4/3R3K w - - 0 1; d3d4; false
 1k1r4/1ppn3p/p4b2/4n3/8/P2N2P1/1PP1R1BP/2K1Q3 w - - 0 1; d3e5; true
 1k1r3q/1ppn3p/p4b2/4p3/8/P2N2P1/1PP1R1BP/2K1Q3 w - - 0 1; d3e5; false
-rnb2b1r/ppp2kpp/5n2/4P3/q2P3B/5R2/PPP2PPP/RN1QKB2 w Q - 0 1; h4f6; false
+rnb2b1r/ppp2kpp/5n2/4P3/q2P3B/5R2/PPP2PPP/RN1QKB2 w Q - 0 1; h4f6; true
+4k3/8/3b4/4p3/8/2B2N2/8/4K3 w - - 0 1; c3e5; true
+4k3/8/3b4/4p3/8/2B5/8/4K3 w - - 0 1; c3e5; false
+4k3/8/8/1b6/8/8/2PP4/5R1K w - - 0 1; d2d3; true
+4k3/8/8/1b6/8/8/3P4/5R1K w - - 0 1; d2d3; false

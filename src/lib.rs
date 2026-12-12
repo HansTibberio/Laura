@@ -28,7 +28,7 @@ mod legality;
 mod movepicker;
 mod position;
 mod search;
-mod sse;
+mod see;
 mod tables;
 mod thread;
 mod timer;

@@ -34,7 +34,7 @@
 //! with the captures still pending selection.
 
 use crate::config::{MVV_WEIGHT, QUIET_CHECK_BONUS};
-use crate::sse::SEE;
+use crate::see::SEE;
 use crate::thread::{ContKeys, Thread};
 use laura_core::{
     BitBoard, Board, Color, Move, MoveList, MoveType, Piece, PieceType, Square, get_between,
@@ -466,7 +466,7 @@ impl MovePicker {
 mod test {
     use super::{MovePicker, Stage};
     use crate::config::MOVE_OVERHEAD;
-    use crate::sse::SEE;
+    use crate::see::SEE;
     use crate::thread::Thread;
     use crate::timer::{TimeControl, TimeManager};
     use laura_core::{AllMoves, BitBoard, Board, Move, gen_moves};
