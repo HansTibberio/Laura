@@ -73,11 +73,11 @@ pub const MAX_DELTA: i32 = 1_025;
 // Maximum depth at which quiet moves can be pruned by their combined history score.
 pub const HLP_MAX_DEPTH: usize = 6;
 // Base margin of the history pruning threshold.
-pub const HLP_BASE: i32 = 2_048;
+pub const HLP_BASE: i32 = 640;
 // Margin added per remaining ply of depth.
-pub const HLP_DEPTH_MULT: i32 = 1_024;
+pub const HLP_DEPTH_MULT: i32 = 320;
 // Extra margin when the static evaluation is improving (pruned moves fail high ~3-4x more often).
-pub const HLP_IMPROVING: i32 = 2_048;
+pub const HLP_IMPROVING: i32 = 640;
 
 // Singular Extensions
 // Minimum depth required to consider a singular extension.
@@ -108,7 +108,7 @@ pub const LMR_NOT_IMPROVING: i32 = 1024;
 pub const LMR_GIVES_CHECK: i32 = 1024;
 // Continuous history adjustment: one ply per LMR_HIST_DIV of combined quiet history
 // (butterfly + continuation 1/2 + continuation 4 at half weight), capped at LMR_HIST_MAX.
-pub const LMR_HIST_DIV: i32 = 16384;
+pub const LMR_HIST_DIV: i32 = 10240;
 pub const LMR_HIST_MAX: i32 = 2048;
 // Precomputed base reduction table indexed by search depth and move number, in LMR_SCALE units.
 // Scaling by 1024 (a power of two) is exact in f64, so floor(value / LMR_SCALE)
