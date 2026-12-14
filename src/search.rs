@@ -26,9 +26,6 @@ use crate::{
     config::{
         ASPIRATION_DEPTH_THRESHOLD, ASPIRATION_MARGIN, HLP_BASE, HLP_DEPTH_MULT, HLP_IMPROVING,
         HLP_MAX_DEPTH, INFINITY, LMR_CUT_NODE, LMR_GIVES_CHECK, LMR_HIST_DIV, LMR_HIST_MAX,
-        LMR_LOWER_DEPTH, LMR_NON_PV, LMR_NOT_IMPROVING, LMR_SCALE, LMR_TABLE, LMR_THRESHOLD, MATE,
-        MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT, SE_DOUBLE_MARGIN,
-        SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
         LMR_LOWER_DEPTH, LMR_NON_PV, LMR_NOT_IMPROVING, LMR_SCALE, LMR_TABLE, LMR_THRESHOLD,
         LMR_TT_PV, MATE, MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT,
         SE_DOUBLE_MARGIN, SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
@@ -374,6 +371,9 @@ impl Position {
             }
         }
 
+        // The best move known for this position is tactical (capture or promotion).
+        let tt_capture: bool = tt_move.is_some_and(|mv| mv.is_capture() || mv.is_promotion());
+
         // Static Evaluation
         // The raw evaluation (stored in the TT) is adjusted by the correction histories;
         // the corrected value is kept in the stack and may be refined by the TT score.
@@ -675,17 +675,26 @@ impl Position {
 
                 // 11.4. If it fails high, and it has been reduced, let's re-search with Full depth & Null Window
                 if score > alpha && reduction > 0 {
-                    score = -self.alphabeta::<false>(
-                        thread,
-                        ttable,
-                        new_depth,
-                        -alpha - 1,
-                        -alpha,
-                        child_pv,
-                        true,
-                        true,
-                    );
+                    let reduced_depth: usize = new_depth.saturating_sub(reduction);
+
+                    // 11.4.1. Deeper / shallower: how far the reduced score beat the best
+                    // score so far decides the depth of the full re-search.
+                    let deeper: bool = score > best_score + LMR_DEEPER_MARGIN;
+                    let shallower: bool = score < best_score + LMR_SHALLOWER_MARGIN;
+                    new_depth = (new_depth as i32 + deeper as i32 - shallower as i32) as usize;
+
+                    if new_depth > reduced_depth {
+                        score = -self.alphabeta::<false>(
+                            thread,
+                            ttable,
+                            new_depth,
+                            -alpha - 1,
+                            -alpha,
+                            child_pv,
+                            true,
                             !cut_node,
+                        );
+                    }
                 }
 
                 // 11.5. If it fails high, and we are in a PV node, re-search with Full Window

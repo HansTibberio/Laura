@@ -106,6 +106,13 @@ pub const LMR_NON_PV: i32 = 1024;
 pub const LMR_CUT_NODE: i32 = 1024;
 pub const LMR_NOT_IMPROVING: i32 = 1024;
 pub const LMR_GIVES_CHECK: i32 = 1024;
+// Deeper / shallower re-search after a reduced search fails high: one ply deeper if the
+// reduced score beats the best score by more than LMR_DEEPER_MARGIN, one ply shallower
+// if it beats it by less than LMR_SHALLOWER_MARGIN.
+pub const LMR_DEEPER_MARGIN: i32 = 50;
+pub const LMR_SHALLOWER_MARGIN: i32 = 10;
+// More reduction for quiets when the TT move is a capture or promotion.
+pub const LMR_TT_CAPTURE: i32 = 1024;
 // Less reduction at non-PV nodes whose position was searched as a PV node before (TT-PV).
 pub const LMR_TT_PV: i32 = 1024;
 // Continuous history adjustment: one ply per LMR_HIST_DIV of combined quiet history
