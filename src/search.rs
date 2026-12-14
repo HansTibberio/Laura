@@ -21,6 +21,7 @@
 
 //! Search implementation
 
+use crate::config::{LMR_DEEPER_MARGIN, LMR_SHALLOWER_MARGIN, LMR_TT_CAPTURE};
 use crate::{
     config::{
         ASPIRATION_DEPTH_THRESHOLD, ASPIRATION_MARGIN, HLP_BASE, HLP_DEPTH_MULT, HLP_IMPROVING,
@@ -28,6 +29,9 @@ use crate::{
         LMR_LOWER_DEPTH, LMR_NON_PV, LMR_NOT_IMPROVING, LMR_SCALE, LMR_TABLE, LMR_THRESHOLD, MATE,
         MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT, SE_DOUBLE_MARGIN,
         SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
+        LMR_LOWER_DEPTH, LMR_NON_PV, LMR_NOT_IMPROVING, LMR_SCALE, LMR_TABLE, LMR_THRESHOLD,
+        LMR_TT_PV, MATE, MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT,
+        SE_DOUBLE_MARGIN, SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
     },
     movepicker::MovePicker,
     movepicker::{captured_type, moving_piece},
@@ -350,6 +354,15 @@ impl Position {
         };
         let mut tt_move: Option<Move> = None;
 
+        // TT-PV: this position is a PV node or was stored as one. An excluded-move
+        // (singular) search is the same position, so it keeps the parent's flag.
+        let tt_pv: bool = if excluded.is_some() {
+            thread.stack[thread.ply].tt_pv
+        } else {
+            is_pv || tt_entry.is_some_and(|entry| entry.pv_node)
+        };
+        thread.stack[thread.ply].tt_pv = tt_pv;
+
         if let Some(entry) = tt_entry {
             if !is_pv && entry.depth >= depth && tt_cutoff(&entry, alpha, beta) {
                 return entry.score;
@@ -606,7 +619,7 @@ impl Position {
                 }
             }
 
-            let new_depth: usize = (depth as i32 - 1 + extension) as usize;
+            let mut new_depth: usize = (depth as i32 - 1 + extension) as usize;
             thread.stack[thread.ply].double_exts = double_exts + (extension == 2) as u8;
 
             let nodes_before: u64 = thread.nodes;
@@ -633,6 +646,8 @@ impl Position {
                             r += LMR_CUT_NODE * cut_node as i32;
                             r += LMR_NOT_IMPROVING * !improving as i32;
                             r -= LMR_GIVES_CHECK * gives_check as i32;
+                            r += LMR_TT_CAPTURE * tt_capture as i32;
+                            r -= LMR_TT_PV * (tt_pv && !is_pv) as i32;
 
                             r -= (quiet_score * LMR_SCALE / LMR_HIST_DIV)
                                 .clamp(-LMR_HIST_MAX, LMR_HIST_MAX);
@@ -670,6 +685,7 @@ impl Position {
                         true,
                         true,
                     );
+                            !cut_node,
                 }
 
                 // 11.5. If it fails high, and we are in a PV node, re-search with Full Window

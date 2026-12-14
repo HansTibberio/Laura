@@ -80,6 +80,8 @@ pub struct Stack {
     pub piece_moved: Option<Piece>,
     pub excluded: Option<Move>,
     pub double_exts: u8,
+    // The position is a PV node now or was stored as one in the TT.
+    pub tt_pv: bool,
 }
 
 // Plies back used as continuation history contexts (1 = opponent's last move).
@@ -420,7 +422,7 @@ impl Thread {
                 .add_score(best.piece, best.mv, best.captured, capt_bonus);
         }
 
-        // Captures that were searched and failed to cut are always penalised.
+        // Captures that were searched and failed to cut are always penalized.
         let capt_malus: i32 = history_bonus(depth, CAPT_MALUS_MULT);
         for tried in captures {
             self.capture_history

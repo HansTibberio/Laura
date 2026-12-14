@@ -106,6 +106,8 @@ pub const LMR_NON_PV: i32 = 1024;
 pub const LMR_CUT_NODE: i32 = 1024;
 pub const LMR_NOT_IMPROVING: i32 = 1024;
 pub const LMR_GIVES_CHECK: i32 = 1024;
+// Less reduction at non-PV nodes whose position was searched as a PV node before (TT-PV).
+pub const LMR_TT_PV: i32 = 1024;
 // Continuous history adjustment: one ply per LMR_HIST_DIV of combined quiet history
 // (butterfly + continuation 1/2 + continuation 4 at half weight), capped at LMR_HIST_MAX.
 pub const LMR_HIST_DIV: i32 = 10240;
