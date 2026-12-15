@@ -101,6 +101,13 @@ pub const LMR_SCALE: i32 = 1024;
 // Logarithmic base reduction: LMR_BASE + ln(depth) * ln(moves) / LMR_DIVISOR (in plies).
 pub const LMR_BASE: f64 = 0.6897;
 pub const LMR_DIVISOR: f64 = 2.5467;
+// Logarithmic base reduction for tactical moves (captures and promotions).
+pub const LMR_NOISY_BASE: f64 = 0.25;
+pub const LMR_NOISY_DIVISOR: f64 = 3.0;
+// Capture history adjustment for tactical moves.
+pub const LMR_CAP_HIST_CENTER: i32 = 7168;
+pub const LMR_CAP_HIST_DIV: i32 = 16384;
+pub const LMR_CAP_HIST_MAX: i32 = 2048;
 // Adjustments to the quiet-move reduction, in LMR_SCALE units.
 pub const LMR_NON_PV: i32 = 1024;
 pub const LMR_CUT_NODE: i32 = 1024;
@@ -119,19 +126,26 @@ pub const LMR_TT_PV: i32 = 1024;
 // (butterfly + continuation 1/2 + continuation 4 at half weight), capped at LMR_HIST_MAX.
 pub const LMR_HIST_DIV: i32 = 10240;
 pub const LMR_HIST_MAX: i32 = 2048;
-// Precomputed base reduction table indexed by search depth and move number, in LMR_SCALE units.
-// Scaling by 1024 (a power of two) is exact in f64, so floor(value / LMR_SCALE)
-// reproduces the previous whole-ply table bit for bit.
-pub static LMR_TABLE: LazyLock<[[i32; 64]; 64]> = LazyLock::new(|| {
+// Precomputed base reduction tables indexed by search depth and move number, in LMR_SCALE units:
+// base + ln(depth) * ln(moves) / divisor. Scaling by 1024 (a power of two) is exact in f64.
+fn build_lmr_table(base: f64, divisor: f64) -> [[i32; 64]; 64] {
     let mut table: [[i32; 64]; 64] = [[0i32; 64]; 64];
     for (depth, row) in table.iter_mut().enumerate().skip(1) {
         for (moves, value) in row.iter_mut().enumerate().skip(1) {
-            let plies: f64 = LMR_BASE + (depth as f64).ln() * (moves as f64).ln() / LMR_DIVISOR;
+            let plies: f64 = base + (depth as f64).ln() * (moves as f64).ln() / divisor;
             *value = (plies * LMR_SCALE as f64) as i32;
         }
     }
     table
-});
+}
+
+// LMR Quiet moves.
+pub static LMR_TABLE: LazyLock<[[i32; 64]; 64]> =
+    LazyLock::new(|| build_lmr_table(LMR_BASE, LMR_DIVISOR));
+
+// LMR Tactical moves (captures and promotions).
+pub static LMR_TABLE_NOISY: LazyLock<[[i32; 64]; 64]> =
+    LazyLock::new(|| build_lmr_table(LMR_NOISY_BASE, LMR_NOISY_DIVISOR));
 
 // Tables parameters
 // Number of killer moves stored per ply.

@@ -21,14 +21,15 @@
 
 //! Search implementation
 
-use crate::config::{LMR_DEEPER_MARGIN, LMR_SHALLOWER_MARGIN, LMR_TT_CAPTURE};
+use crate::config::{LMR_CAP_HIST_CENTER, LMR_CAP_HIST_DIV, LMR_CAP_HIST_MAX};
 use crate::{
     config::{
         ASPIRATION_DEPTH_THRESHOLD, ASPIRATION_MARGIN, HLP_BASE, HLP_DEPTH_MULT, HLP_IMPROVING,
-        HLP_MAX_DEPTH, INFINITY, LMR_CUT_NODE, LMR_GIVES_CHECK, LMR_HIST_DIV, LMR_HIST_MAX,
-        LMR_LOWER_DEPTH, LMR_NON_PV, LMR_NOT_IMPROVING, LMR_SCALE, LMR_TABLE, LMR_THRESHOLD,
-        LMR_TT_PV, MATE, MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT,
-        SE_DOUBLE_MARGIN, SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
+        HLP_MAX_DEPTH, INFINITY, LMR_CUT_NODE, LMR_DEEPER_MARGIN, LMR_GIVES_CHECK, LMR_HIST_DIV,
+        LMR_HIST_MAX, LMR_LOWER_DEPTH, LMR_NON_PV, LMR_NOT_IMPROVING, LMR_SCALE,
+        LMR_SHALLOWER_MARGIN, LMR_TABLE, LMR_TABLE_NOISY, LMR_THRESHOLD, LMR_TT_CAPTURE, LMR_TT_PV,
+        MATE, MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT, SE_DOUBLE_MARGIN,
+        SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
     },
     movepicker::MovePicker,
     movepicker::{captured_type, moving_piece},
@@ -655,7 +656,19 @@ impl Position {
                             // Floor division back to whole plies
                             r.div_euclid(LMR_SCALE).clamp(1, (depth - 1) as i32) as usize
                         } else {
-                            1
+                            // Tactical moves reduction
+                            let mut r: i32 = lmr_noisy_reduction(depth, move_count);
+
+                            // Capture history, centered on its typical value for reduced captures
+                            if mv.is_capture() {
+                                let capture_score: i32 =
+                                    thread.capture_history.get_score(piece, mv, tried.captured);
+                                r -= ((capture_score - LMR_CAP_HIST_CENTER) * LMR_SCALE
+                                    / LMR_CAP_HIST_DIV)
+                                    .clamp(-LMR_CAP_HIST_MAX, LMR_CAP_HIST_MAX);
+                            }
+
+                            r.div_euclid(LMR_SCALE).clamp(1, (depth - 1) as i32) as usize
                         }
                     } else {
                         0
@@ -1084,7 +1097,14 @@ fn uci_printer(thread: &mut Thread, ttable: &TranspositionTable, material: i32) 
     );
 }
 
+// Base late move reduction for quiets moves, in LMR_SCALE units (1024 = one ply).
 #[inline(always)]
 pub fn lmr_base_reduction(depth: usize, move_count: usize) -> i32 {
     LMR_TABLE[depth.min(63)][move_count.min(63)]
+}
+
+// Base late move reduction for tactical moves, in LMR_SCALE units (1024 = one ply).
+#[inline(always)]
+pub fn lmr_noisy_reduction(depth: usize, move_count: usize) -> i32 {
+    LMR_TABLE_NOISY[depth.min(63)][move_count.min(63)]
 }
