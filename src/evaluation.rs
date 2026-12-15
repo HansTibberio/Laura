@@ -31,7 +31,7 @@ const WHITE: usize = Color::White as usize;
 const BLACK: usize = Color::Black as usize;
 
 #[derive(Debug, Clone, Copy)]
-pub struct Value(i32, i32);
+pub struct Value(pub i32, pub i32);
 
 impl AddAssign for Value {
     fn add_assign(&mut self, rhs: Self) {
@@ -56,244 +56,269 @@ impl Mul for Value {
     }
 }
 
-const PIECE_VALUE: [Value; 6] = [
-    // Pawns
-    Value(82, 94),
-    // Knights
-    Value(337, 281),
-    // Bishops
-    Value(365, 297),
-    // Rooks
-    Value(477, 512),
-    // Queens
-    Value(1025, 936),
-    // Kings
+pub const PIECE_VALUE: [Value; 6] = [
+    Value(123, 71),     // Pawns
+    Value(465, 315),    // Knights
+    Value(535, 358),    // Bishops
+    Value(690, 553),    // Rooks
+    Value(1480, 1084),  // Queens
+    Value(0, 0),        // Kings
+];
+
+#[rustfmt::skip]
+pub const PAWN_TABLE: [Value; 64] = [
+    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),
+    Value(54, 140), Value(37, 138), Value(20, 118), Value(22, 88),  Value(98, 73),  Value(136, 92), Value(19, 128), Value(-39, 124),
+    Value(9, 84),   Value(-2, 74),  Value(54, 59),  Value(28, 24),  Value(60, 19),  Value(133, 34), Value(27, 51),  Value(12, 59),
+    Value(20, 17),  Value(9, 6),    Value(13, -4),  Value(14, -23), Value(27, -21), Value(42, -15), Value(23, -4),  Value(7, -4),
+    Value(-14, 13), Value(-19, 8),  Value(4, -3),   Value(9, -10),  Value(4, -7),   Value(34, -6),  Value(13, -2),  Value(-6, -3),
+    Value(-20, 15), Value(-41, 14), Value(-2, 12),  Value(-7, 11),  Value(4, 16),   Value(12, 12),  Value(16, 7),   Value(4, 1),
+    Value(-16, 34), Value(-9, 34),  Value(-9, 35),  Value(1, 27),   Value(1, 35),   Value(48, 34),  Value(50, 29),  Value(1, 12),
+    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),    Value(0, 0),
+];
+
+#[rustfmt::skip]
+pub const KNIGHT_TABLE: [Value; 64] = [
+    Value(-284, -49),Value(-114, -43),Value(-59, -13),Value(-118, -1),Value(42, -10), Value(-153, -32),Value(-208, -29),Value(-143, -99),
+    Value(-60, -24),Value(-7, 2),   Value(131, 0),  Value(63, 15),  Value(148, 3),  Value(129, 2),  Value(23, -14), Value(41, -37),
+    Value(20, -17), Value(56, 8),   Value(76, 41),  Value(114, 40), Value(171, 24), Value(206, 31), Value(110, 7),  Value(48, -6),
+    Value(61, 5),   Value(64, 30),  Value(52, 40),  Value(105, 55), Value(63, 49),  Value(94, 47),  Value(49, 30),  Value(88, 1),
+    Value(35, -2),  Value(49, 16),  Value(67, 41),  Value(57, 44),  Value(80, 48),  Value(71, 27),  Value(55, 13),  Value(24, 2),
+    Value(14, -15), Value(43, 12),  Value(62, 21),  Value(73, 39),  Value(85, 40),  Value(62, 27),  Value(76, 5),   Value(25, -24),
+    Value(30, -22), Value(18, -9),  Value(45, 4),   Value(66, 11),  Value(65, 9),   Value(63, 10),  Value(60, -6),  Value(47, -19),
+    Value(-12, -53),Value(29, -17), Value(8, -4),   Value(39, 6),   Value(32, -3),  Value(41, 4),   Value(26, -22), Value(-26, -28),
+];
+
+#[rustfmt::skip]
+pub const BISHOP_TABLE: [Value; 64] = [
+    Value(-25, 12), Value(-68, 1),  Value(-47, 9),  Value(-129, 15),Value(-207, 16),Value(-36, 10), Value(-68, 14), Value(-73, 25),
+    Value(-34, 10), Value(20, 14),  Value(-18, 12), Value(-9, 4),   Value(19, 14),  Value(82, 10),  Value(3, 17),   Value(53, -3),
+    Value(-5, 24),  Value(7, 18),   Value(77, 18),  Value(10, 23),  Value(81, 18),  Value(60, 33),  Value(70, 22),  Value(58, 21),
+    Value(-7, 23),  Value(15, 22),  Value(13, 20),  Value(31, 32),  Value(26, 29),  Value(-6, 17),  Value(29, 12),  Value(23, 17),
+    Value(25, 17),  Value(17, 12),  Value(21, 23),  Value(42, 19),  Value(44, 23),  Value(13, 18),  Value(26, 9),   Value(11, 13),
+    Value(52, 11),  Value(47, 20),  Value(41, 19),  Value(17, 25),  Value(28, 23),  Value(46, 17),  Value(32, 6),   Value(50, 11),
+    Value(30, 18),  Value(56, 8),   Value(36, 6),   Value(30, 12),  Value(33, 18),  Value(50, 14),  Value(83, 13),  Value(38, 5),
+    Value(55, 7),   Value(29, 17),  Value(30, 14),  Value(38, 20),  Value(23, 21),  Value(12, 24),  Value(46, 5),   Value(59, 7),
+];
+
+#[rustfmt::skip]
+pub const ROOK_TABLE: [Value; 64] = [
+    Value(84, 41),  Value(117, 36), Value(123, 35), Value(124, 33), Value(213, 30), Value(255, 31), Value(154, 38), Value(100, 34),
+    Value(65, 19),  Value(49, 30),  Value(88, 29),  Value(124, 24), Value(75, 23),  Value(155, 32), Value(193, 27), Value(139, 24),
+    Value(45, 36),  Value(22, 36),  Value(16, 34),  Value(43, 33),  Value(76, 32),  Value(115, 34), Value(174, 35), Value(111, 31),
+    Value(11, 30),  Value(19, 28),  Value(33, 34),  Value(54, 30),  Value(21, 28),  Value(57, 31),  Value(95, 30),  Value(80, 27),
+    Value(15, 25),  Value(-3, 27),  Value(-4, 28),  Value(15, 31),  Value(24, 29),  Value(31, 22),  Value(71, 22),  Value(49, 17),
+    Value(9, 17),   Value(16, 18),  Value(26, 19),  Value(45, 20),  Value(40, 21),  Value(46, 16),  Value(81, 8),   Value(52, 9),
+    Value(17, 19),  Value(20, 20),  Value(18, 28),  Value(36, 22),  Value(42, 20),  Value(52, 19),  Value(82, 17),  Value(-9, 16),
+    Value(36, 24),  Value(40, 23),  Value(49, 24),  Value(56, 27),  Value(65, 19),  Value(63, 23),  Value(32, 13),  Value(57, -7),
+];
+
+#[rustfmt::skip]
+pub const QUEEN_TABLE: [Value; 64] = [
+    Value(50, 60),  Value(64, 71),  Value(135, 67), Value(146, 85), Value(216, 70), Value(188, 81), Value(117, 60), Value(77, 89),
+    Value(29, 78),  Value(23, 72),  Value(25, 85),  Value(-8, 118), Value(15, 104), Value(180, 133),Value(92, 119), Value(233, 47),
+    Value(38, 51),  Value(41, 62),  Value(85, 81),  Value(83, 82),  Value(119, 126),Value(147, 99), Value(222, 77), Value(155, 85),
+    Value(36, 63),  Value(52, 75),  Value(45, 74),  Value(47, 104), Value(51, 121), Value(61, 125), Value(55, 108), Value(96, 96),
+    Value(52, 62),  Value(53, 73),  Value(55, 71),  Value(44, 105), Value(67, 97),  Value(70, 79),  Value(74, 87),  Value(63, 86),
+    Value(62, 32),  Value(73, 28),  Value(64, 73),  Value(68, 60),  Value(66, 70),  Value(73, 73),  Value(86, 80),  Value(77, 58),
+    Value(75, 60),  Value(82, 55),  Value(83, 45),  Value(92, 45),  Value(96, 42),  Value(103, 29), Value(108, 28), Value(85, 60),
+    Value(92, 44),  Value(83, 40),  Value(86, 38),  Value(93, 33),  Value(84, 49),  Value(70, 36),  Value(55, 34),  Value(124, 16),
+];
+
+#[rustfmt::skip]
+pub const KING_TABLE: [Value; 64] = [
+    Value(566, -83),Value(104, -28),Value(293, -32),Value(201, -18),Value(329, -21),Value(284, -9), Value(124, -15),Value(276, -50),
+    Value(104, -31),Value(272, 0),  Value(248, -5), Value(180, -1), Value(254, 0),  Value(266, 21), Value(-172, 24),Value(-66, 1),
+    Value(177, -25),Value(269, 9),  Value(143, 9),  Value(113, 10), Value(-133, 18),Value(-20, 33), Value(45, 38),  Value(15, 8),
+    Value(-120, -28),Value(-80, 0),  Value(7, 13),   Value(-79, 19), Value(-149, 20),Value(-187, 29),Value(-80, 22), Value(-107, 3),
+    Value(-93, -36),Value(19, -7),  Value(-86, 14), Value(-178, 21),Value(-157, 26),Value(-268, 25),Value(-136, 12),Value(-207, -6),
+    Value(17, -31), Value(39, -5),  Value(-105, 13),Value(-124, 21),Value(-133, 24),Value(-67, 21), Value(5, 8),    Value(-5, -9),
+    Value(20, -26), Value(-59, -3), Value(-80, 11), Value(-129, 18),Value(-109, 19),Value(-84, 18), Value(-22, 9),  Value(-32, -11),
+    Value(-104, -39),Value(-20, -17),Value(-43, -6), Value(-123, -12),Value(-42, -20),Value(-95, -6), Value(-6, -21), Value(-15, -51),
+];
+
+pub const PASSED_PAWN_BONUS: [Value; 8] = [
+    Value(0, 0),    // Rank 1
+    Value(13, -8),  // Rank 2
+    Value(16, 3),   // Rank 3
+    Value(10, 22),  // Rank 4
+    Value(16, 67),  // Rank 5
+    Value(12, 108), // Rank 6
+    Value(47, 133), // Rank 7
+    Value(0, 0),    // Rank 8
+];
+pub const PASSED_PAWN_ENDGAME_BONUS: [Value; 8] = [
+    Value(0, 0),        // Rank 1
+    Value(-14, 10),     // Rank 2
+    Value(-34, 7),      // Rank 3
+    Value(-54, 7),      // Rank 4
+    Value(-53, -9),     // Rank 5
+    Value(-145, 20),    // Rank 6
+    Value(-100, 32),    // Rank 7
+    Value(0, 0),        // Rank 8
+];
+pub const ISOLATED_PAWN: Value = Value(-15, -4);
+pub const DOUBLED_PAWN_PENALTY: [Value; 8] = [
+    Value(-7, -14), // File A
+    Value(11, -8),  // File B
+    Value(-5, -14), // File C
+    Value(1, -14),  // File D
+    Value(1, -10),  // File E
+    Value(-6, -7),  // File F
+    Value(-5, -5),  // File G
+    Value(-2, -12), // File H
+];
+pub const CONNECTED_PAWN_BONUS: [Value; 8] = [
+    Value(0, 0),    // Rank One
+    Value(8, -2),   // Rank Two
+    Value(27, 10),  // Rank Three
+    Value(25, 13),  // Rank Four
+    Value(24, 23),  // Rank Five
+    Value(27, 31),  // Rank Six
+    Value(150, 8),  // Rank Seven
+    Value(0, 0),    // Rank Eight
+];
+pub const DOUBLE_SUPPORTED_PAWN_BONUS: [Value; 8] = [
+    Value(0, 0),
+    Value(5, 10),
+    Value(20, 12),
+    Value(12, -2),
+    Value(32, -2),
+    Value(35, 35),
+    Value(40, 40),
     Value(0, 0),
 ];
-
-#[rustfmt::skip]
-const PAWN_TABLE: [Value; 64] = [
-    Value(0,0),      Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),
-    Value(98,178),   Value(134,173), Value(61,158),  Value(95,134),  Value(68,147),  Value(126,132), Value(34,165),  Value(-11,187),
-    Value(-6,94),    Value(7,100),   Value(26,85),   Value(31,67),   Value(65,56),   Value(56,53),   Value(25,82),   Value(-20, 84),
-    Value(-14,32),   Value(13,24),   Value(6,13),    Value(21,5),    Value(23,-2),   Value(12,4),    Value(17,17),   Value(-23,17),
-    Value(-27,13),   Value(-2,9),    Value(-5,-3),   Value(12,-7),   Value(17,-7),   Value(6, -8),   Value(10, 3),   Value(-25,-1),
-    Value(-26,4),    Value(-4,7),    Value(-4,-6),   Value(-10,1),   Value(3,0),     Value(3,-5),    Value(33,-1),   Value(-12,-8),
-    Value(-35,13),   Value(-1,8),    Value(-20,8),   Value(-23,10),  Value(-15,13),  Value(24,0),    Value(38,2),    Value(-22,-7),
-    Value(0,0),      Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),     Value(0,0),
+pub const PAWN_ADVANCE_ENDGAME_BONUS: [Value; 8] = [
+    Value(0, 0),
+    Value(40, 8),
+    Value(41, 18),
+    Value(33, 30),
+    Value(29, 41),
+    Value(51, -8),
+    Value(-100, -28),
+    Value(0, 0),
 ];
-
-#[rustfmt::skip]
-const KNIGHT_TABLE: [Value; 64] = [
-    Value(-167,-58), Value(-89,-38), Value(-34,-13), Value(-49,-28), Value(61,-31),  Value(-97,-27), Value(-15,-63), Value(-107,-99), 
-    Value(-73,-25),  Value(-41,-8),  Value(72,-25),  Value(36,-2),   Value(23,-9),   Value(62,-25),  Value(7,-24),   Value(-17,-52), 
-    Value(-47,-24),  Value(60,-20),  Value(37,10),   Value(65,9),    Value(84,-1),   Value(129,-9),  Value(73,-19),  Value(44,-41), 
-    Value(-9,-17),   Value(17,3),    Value(19,22),   Value(53,22),   Value(37,22),   Value(69,11),   Value(18,8),    Value(22,-18), 
-    Value(-13,-18),  Value(4,-6),    Value(16,16),   Value(13,25),   Value(28,16),   Value(19,17),   Value(21,4),    Value(-8,-18), 
-    Value(-23,-23),  Value(-9,-3),   Value(12,-1),   Value(10,15),   Value(19,10),   Value(17,-3),   Value(25,-20),  Value(-16,-22), 
-    Value(-29,-42),  Value(-53,-20), Value(-12,-10), Value(-3,-5),   Value(-1,-2),   Value(18,-20),  Value(-14,-23), Value(-19,-44), 
-    Value(-105,-29), Value(-21,-51), Value(-58,-23), Value(-33,-15), Value(-17,-22), Value(-28,-18), Value(-19,-50), Value(-23,-64),
+pub const CENTRAL_PAWN_BONUS: Value = Value(19, 2);
+pub const OUTPOST_KNIGHT_BONUS: [Value; 8] = [
+    Value(0, 0),    // Rank One
+    Value(0, 0),    // Rank Two
+    Value(0, 0),    // Rank Three
+    Value(10, 18),  // Rank Four
+    Value(9, 25),   // Rank Five
+    Value(2, 40),   // Rank Six
+    Value(-30, -5), // Rank Seven
+    Value(0, 0),    // Rank Eight
 ];
-
-#[rustfmt::skip]
-const BISHOP_TABLE: [Value; 64] = [
-    Value(-29,-14),  Value(4,-21),   Value(-82,-11), Value(-37,-8),  Value(-25,-7),  Value(-42,-9),  Value(7,-17),   Value(-8,-24), 
-    Value(-26,-8),   Value(16,-4),   Value(-18,7),   Value(-13,-12), Value(30,-3),   Value(59,-13),  Value(18,-4),   Value(-47,-14), 
-    Value(-16,2),    Value(37,-8),   Value(43,0),    Value(40,-1),   Value(35,-2),   Value(50,6),    Value(37,0),    Value(-2,4), 
-    Value(-4,-3),    Value(5,9),     Value(19,12),   Value(50,9),    Value(37,14),   Value(37,10),   Value(7,3),     Value(-2,2), 
-    Value(-6,-6),    Value(13,3),    Value(13,13),   Value(26,19),   Value(34,7),    Value(12,10),   Value(10,-3),   Value(4,-9), 
-    Value(0,-12),    Value(15,-3),   Value(15,8),    Value(15,10),   Value(14,13),   Value(27,3),    Value(18,-7),   Value(10,-15), 
-    Value(4,-14),    Value(15,-18),  Value(16,-7),   Value(0,-1),    Value(7,4),     Value(21,-9),   Value(33,-15),  Value(1,-27), 
-    Value(-33,-23),  Value(-3,-9),   Value(-14,-23), Value(-21,-5),  Value(-13,-9),  Value(-12,-16), Value(-39,-5),  Value(-21,-17),
+pub const KNIGHT_MOBILITY_BONUS: [Value; 9] = [
+    Value(23, -19), // 0
+    Value(50, 29),  // 1
+    Value(62, 32),  // 2
+    Value(69, 30),  // 3
+    Value(79, 29),  // 4
+    Value(80, 31),  // 5
+    Value(82, 29),  // 6
+    Value(83, 26),  // 7
+    Value(83, 19),  // 8
 ];
-
-#[rustfmt::skip]
-const ROOK_TABLE: [Value; 64] = [
-    Value(32,13),    Value(42,10),   Value(32,18),   Value(51,15),   Value(63,12),   Value(9,12),    Value(31,8),    Value(43,5), 
-    Value(27,11),    Value(32,13),   Value(58,13),   Value(62,11),   Value(80,-3),   Value(67,3),    Value(26,8),    Value(44,3), 
-    Value(-5,7),     Value(19,7),    Value(26,7),    Value(36,5),    Value(17,4),    Value(45,-3),   Value(61,-5),   Value(16,-3), 
-    Value(-24,4),    Value(-11,3),   Value(7,13),    Value(26,1),    Value(24,2),    Value(35,1),    Value(-8,-1),   Value(-20,2), 
-    Value(-36,3),    Value(-26,5),   Value(-12,8),   Value(-1,4),    Value(9,-5),    Value(-7,-6),   Value(6,-8),    Value(-23,-11), 
-    Value(-45,-4),   Value(-25,0),   Value(-16,-5),  Value(-17,-1),  Value(3,-7),    Value(0,-12),   Value(-5,-8),   Value(-33,-16), 
-    Value(-44,-6),   Value(-16,-6),  Value(-20,0),   Value(-9,2),    Value(-1,-9),   Value(11,-9),   Value(-6,-11),  Value(-71,-3), 
-    Value(-19,-9),   Value(-13,2),   Value(1,3),     Value(17,-1),   Value(16,-5),   Value(7,-13),   Value(-37,4),   Value(-26,-20),
+pub const BISHOP_PAIR: Value = Value(35, 64);
+pub const OUTPOST_BISHOP_BONUS: [Value; 8] = [
+    Value(0, 0),    // Rank One
+    Value(0, 0),    // Rank Two
+    Value(0, 0),    // Rank Three
+    Value(-1, 7),   // Rank Four
+    Value(27, -3),  // Rank Five
+    Value(43, -5),  // Rank Six
+    Value(89, 8),   // Rank Seven
+    Value(0, 0),    // Rank Eight
 ];
-
-#[rustfmt::skip]
-const QUEEN_TABLE: [Value; 64] = [
-    Value(-28,-9),   Value(0,22),    Value(29,22),   Value(12,27),   Value(59,27),   Value(44,19),   Value(43,10),   Value(45,20), 
-    Value(-24,-17),  Value(-39,20),  Value(-5,32),   Value(1,41),    Value(-16,58),  Value(57,25),   Value(28,30),   Value(54,0), 
-    Value(-13,-20),  Value(-17,6),   Value(7,9),     Value(8,49),    Value(29,47),   Value(56,35),   Value(47,19),   Value(57,9), 
-    Value(-27,3),    Value(-27,22),  Value(-16,24),  Value(-16,45),  Value(-1,57),   Value(17,40),   Value(-2,57),   Value(1,36), 
-    Value(-9,-18),   Value(-26,28),  Value(-9,19),   Value(-10,47),  Value(-2,31),   Value(-4,34),   Value(3,39),    Value(-3,23), 
-    Value(-14,-16),  Value(2,-27),   Value(-11,15),  Value(-2,6),    Value(-5,9),    Value(2,17),    Value(14,10),   Value(5,5), 
-    Value(-35,-22),  Value(-8,-23),  Value(11,-30),  Value(2,-16),   Value(8,-16),   Value(15,-23),  Value(-3,-36),  Value(1,-32), 
-    Value(-1,-33),   Value(-18,-28), Value(-9,-22),  Value(10,-43),  Value(-15,-5),  Value(-25,-32), Value(-31,-20), Value(-50,-41),
+pub const BISHOP_MOBILITY_BONUS: [Value; 14] = [
+    Value(-60, -80),    // 0
+    Value(-30, -50),    // 1
+    Value(1, -60),      // 2
+    Value(20, -42),     // 3
+    Value(31, -32),     // 4
+    Value(40, -20),     // 5
+    Value(49, -9),      // 6
+    Value(58, 0),       // 7
+    Value(69, 7),       // 8
+    Value(69, 11),      // 9
+    Value(81, 16),      // 10
+    Value(92, 9),       // 11
+    Value(90, 15),      // 12
+    Value(123, 5),      // 13
 ];
-
-#[rustfmt::skip]
-const KING_TABLE: [Value; 64] = [
-    Value(-65,-74),  Value(23,-35),  Value(16,-18),  Value(-15,-18), Value(-56,-11), Value(-34,15),  Value(2,4),     Value(13,-17), 
-    Value(29,-12),   Value(-1,17),   Value(-20,14),  Value(-7,17),   Value(-8,17),   Value(-4,38),   Value(-38,23),  Value(-29,11), 
-    Value(-9,10),    Value(24,17),   Value(2,23),    Value(-16,15),  Value(-20,20),  Value(6,45),    Value(22,44),   Value(-22,13), 
-    Value(-17,-8),   Value(-20,22),  Value(-12,24),  Value(-27,27),  Value(-30,26),  Value(-25,33),  Value(-14,26),  Value(-36,3), 
-    Value(-49,-18),  Value(-1,-4),   Value(-27,21),  Value(-39,24),  Value(-46,27),  Value(-44,23),  Value(-33,9),   Value(-51,-11), 
-    Value(-14,-19),  Value(-14,-3),  Value(-22,11),  Value(-46,21),  Value(-44,23),  Value(-30,16),  Value(-15,7),   Value(-27,-9), 
-    Value(1,-27),    Value(7,-11),   Value(-8,4),    Value(-64,13),  Value(-43,14),  Value(-16,4),   Value(9,-5),    Value(8,-17), 
-    Value(-15,-53),  Value(36,-34),  Value(12,-21),  Value(-54,-11), Value(8,-28),   Value(-28,-14), Value(24,-24),  Value(14,-43),
+pub const OPEN_FILE_ROOK: [Value; 2] = [Value(21, 17), Value(51, 6)];
+pub const ROOK_ON_SEVENTH: Value = Value(-52, 33);
+pub const ROOK_MOBILITY_BONUS: [Value; 15] = [
+    Value(-30, -60),    // 0
+    Value(-20, -40),    // 1
+    Value(32, -2),      // 2
+    Value(47, 10),      // 3
+    Value(50, 24),      // 4
+    Value(56, 30),      // 5
+    Value(58, 41),      // 6
+    Value(63, 45),      // 7
+    Value(71, 46),      // 8
+    Value(70, 52),      // 9
+    Value(78, 55),      // 10
+    Value(81, 58),      // 11
+    Value(81, 64),      // 12
+    Value(95, 72),      // 13
+    Value(102, 65),     // 14
 ];
-
-const PASSED_PAWN_BONUS: [Value; 8] = [
-    Value(0, 0),     // Rank 1
-    Value(5, 10),    // Rank 2
-    Value(10, 20),   // Rank 3
-    Value(20, 40),   // Rank 4
-    Value(40, 70),   // Rank 5
-    Value(70, 120),  // Rank 6
-    Value(100, 180), // Rank 7
-    Value(0, 0),     // Rank 8
+pub const OUTPOST_ROOK_BONUS: [Value; 8] = [
+    Value(0, 0),        // Rank One
+    Value(0, 0),        // Rank Two
+    Value(0, 0),        // Rank Three
+    Value(-25, -15),    // Rank Four
+    Value(7, -5),       // Rank Five
+    Value(4, 5),        // Rank Six
+    Value(-8, 27),      // Rank Seven
+    Value(0, 0),        // Rank Eight
 ];
-const ISOLATED_PAWN: Value = Value(-3, -15);
-const DOUBLED_PAWN_PENALTY: [Value; 8] = [
-    Value(-15, -30), // File A
-    Value(-10, -25), // File B
-    Value(-7, -15),  // File C
-    Value(-4, -10),  // File D
-    Value(-4, -10),  // File E
-    Value(-7, -15),  // File F
-    Value(-10, -25), // File G
-    Value(-15, -30), // File H
-];
-const CONNECTED_PAWN_BONUS: [Value; 8] = [
-    Value(0, 0),   // Rank One
-    Value(5, 10),  // Rank Two
-    Value(15, 20), // Rank Three
-    Value(20, 25), // Rank Four
-    Value(25, 30), // Rank Five
-    Value(35, 35), // Rank Six
-    Value(40, 40), // Rank Seven
-    Value(0, 0),   // Rank Eight
-];
-const CENTRAL_PAWN_BONUS: Value = Value(25, 15);
-const OUTPOST_KNIGHT_BONUS: [Value; 8] = [
-    Value(0, 0),   // Rank One
-    Value(0, 0),   // Rank Two
-    Value(0, 0),   // Rank Three
-    Value(20, 25), // Rank Four
-    Value(25, 30), // Rank Five
-    Value(35, 35), // Rank Six
-    Value(40, 40), // Rank Seven
-    Value(0, 0),   // Rank Eight
-];
-const KNIGHT_MOBILITY_BONUS: [Value; 9] = [
-    Value(-40, -35), // 0
-    Value(-20, -25), // 1
-    Value(-5, -15),  // 2
-    Value(0, -5),    // 3
-    Value(5, 0),     // 4
-    Value(10, 5),    // 5
-    Value(15, 10),   // 6
-    Value(30, 15),   // 7
-    Value(40, 20),   // 8
-];
-const BISHOP_PAIR: Value = Value(30, 60);
-const OUTPOST_BISHOP_BONUS: [Value; 8] = [
-    Value(0, 0),   // Rank One
-    Value(0, 0),   // Rank Two
-    Value(0, 0),   // Rank Three
-    Value(20, 25), // Rank Four
-    Value(25, 30), // Rank Five
-    Value(35, 35), // Rank Six
-    Value(40, 40), // Rank Seven
-    Value(0, 0),   // Rank Eight
-];
-const BISHOP_MOBILITY_BONUS: [Value; 14] = [
-    Value(-60, -80), // 0
-    Value(-30, -50), // 1
-    Value(-20, -30), // 2
-    Value(-10, -15), // 3
-    Value(-5, -10),  // 4
-    Value(0, -5),    // 5
-    Value(5, 0),     // 6
-    Value(10, 5),    // 7
-    Value(15, 10),   // 8
-    Value(20, 15),   // 9
-    Value(25, 20),   // 10
-    Value(30, 25),   // 11
-    Value(35, 30),   // 12
-    Value(40, 35),   // 13
-];
-const OPEN_FILE_ROOK: [Value; 2] = [Value(10, 0), Value(15, 10)];
-const ROOK_MOBILITY_BONUS: [Value; 15] = [
-    Value(-30, -60), // 0
-    Value(-20, -40), // 1
-    Value(-15, -25), // 2
-    Value(-10, -15), // 3
-    Value(-5, -10),  // 4
-    Value(0, -5),    // 5
-    Value(5, 0),     // 6
-    Value(10, 5),    // 7
-    Value(15, 10),   // 8
-    Value(20, 15),   // 9
-    Value(25, 20),   // 10
-    Value(30, 25),   // 11
-    Value(35, 30),   // 12
-    Value(40, 35),   // 13
-    Value(45, 40),   // 14
-];
-const OUTPOST_ROOK_BONUS: [Value; 8] = [
-    Value(0, 0),   // Rank One
-    Value(0, 0),   // Rank Two
-    Value(0, 0),   // Rank Three
-    Value(20, 25), // Rank Four
-    Value(25, 30), // Rank Five
-    Value(35, 35), // Rank Six
-    Value(40, 40), // Rank Seven
-    Value(0, 0),   // Rank Eight
-];
-const QUEEN_MOBILITY_BONUS: [Value; 28] = [
-    Value(-60, -80), // 0
+pub const QUEEN_MOBILITY_BONUS: [Value; 28] = [
+    Value(-60, -80),    // 0
     Value(-50, -70),
     Value(-40, -60),
     Value(-35, -50),
     Value(-30, -40),
-    Value(-25, -30),
-    Value(-20, -25),
-    Value(-15, -20),
-    Value(-10, -15),
-    Value(-5, -10),
-    Value(0, -5), // 10
-    Value(5, 0),
-    Value(10, 5),
-    Value(15, 10),
-    Value(20, 15),
-    Value(25, 20),
-    Value(30, 25),
-    Value(35, 30),
-    Value(40, 35),
-    Value(45, 40),
-    Value(50, 45),
-    Value(55, 50),
-    Value(60, 55),
-    Value(65, 60),
-    Value(70, 65),
-    Value(75, 70),
-    Value(80, 75),
-    Value(85, 80), // 28
+    Value(137, -80),
+    Value(139, -150),
+    Value(141, -54),
+    Value(139, -15),
+    Value(147, 4),
+    Value(148, 3),      // 10
+    Value(147, 22),
+    Value(152, 38),
+    Value(157, 44),
+    Value(163, 53),
+    Value(170, 53),
+    Value(173, 62),
+    Value(171, 71),
+    Value(174, 80),
+    Value(177, 84),
+    Value(181, 83),     // 20
+    Value(180, 89),
+    Value(178, 97),
+    Value(191, 84),
+    Value(202, 81),
+    Value(234, 73),
+    Value(171, 78),
+    Value(512, 29),     // 27
 ];
-const OPEN_FILE_KING: [Value; 2] = [Value(-15, -5), Value(-20, -0)];
-const SHIELD_PENALTY: [Value; 4] = [Value(-20, 0), Value(-15, 0), Value(-8, 0), Value(5, 0)];
-const PAWN_STORM: [Value; 8] = [
-    Value(0, 0),
-    Value(-20, 0),
-    Value(-15, 0),
-    Value(-10, 0),
-    Value(-5, 0),
-    Value(0, 0),
-    Value(0, 0),
-    Value(0, 0),
+pub const OPEN_FILE_KING: [Value; 2] = [Value(-26, -15), Value(-74, -16)];
+pub const SHIELD_PENALTY: [Value; 4] = [Value(-5, -18), Value(13, 14), Value(23, 25), Value(34, 7)];
+pub const PAWN_STORM: [Value; 8] = [
+    Value(-41, 187),
+    Value(41, 103),
+    Value(31, -9),
+    Value(42, -6),
+    Value(46, 7),
+    Value(49, -8),
+    Value(48, -1),
+    Value(38, 1),
 ];
-const TEMPO: i32 = 20;
+pub const TEMPO: i32 = 35;
 
 pub fn evaluate(board: &Board) -> i32 {
     let eval: Value = evaluate_pieces(board);
@@ -345,12 +370,11 @@ fn evaluate_pawns<const COLOR: usize>(board: &Board) -> Value {
 
         // Passed pawn bonus
         if enemy_pawns.0 & PASSED_PAWN_MASKS[COLOR][square.to_index()] == 0 {
-            let mut bonus = PASSED_PAWN_BONUS[rank_index];
+            eval += PASSED_PAWN_BONUS[rank_index];
             // Extra endgame incentive for passed pawns when no queen
             if is_endgame {
-                bonus += Value(0, bonus.1 / 2);
+                eval += PASSED_PAWN_ENDGAME_BONUS[rank_index];
             }
-            eval += bonus;
         }
         // Isolated pawn penalties
         if pawns.0 & ISOLATED_PAWN_MASKS[square.file().to_index()] == 0 {
@@ -363,7 +387,7 @@ fn evaluate_pawns<const COLOR: usize>(board: &Board) -> Value {
 
         //Double supported pawn bonus
         if (pawns.0 & DOUBLE_SUPPORTED_PAWN_MASKS[COLOR][square.to_index()]).count_ones() >= 2 {
-            eval += CONNECTED_PAWN_BONUS[rank_index]
+            eval += DOUBLE_SUPPORTED_PAWN_BONUS[rank_index]
         }
 
         // Central pawn bonus
@@ -373,9 +397,8 @@ fn evaluate_pawns<const COLOR: usize>(board: &Board) -> Value {
 
         // Endgame: general advancement bonus for all pawns (rank-scaled)
         // Encourages flank pawns (a,b,c,f,g,h) to push forward in endgame
-        if is_endgame && rank_index >= 2 {
-            let advance_bonus = (rank_index as i32 - 1) * 6;
-            eval += Value(0, advance_bonus);
+        if is_endgame {
+            eval += PAWN_ADVANCE_ENDGAME_BONUS[rank_index];
         }
     }
 
@@ -537,7 +560,7 @@ fn evaluate_rooks<const COLOR: usize>(board: &Board) -> Value {
         if square.rank().to_index() ^ (7 * COLOR) == 6
             && enemy_king.rank().to_index() ^ (7 * COLOR) >= 6
         {
-            eval += Value(5, 30);
+            eval += ROOK_ON_SEVENTH;
         }
 
         // Rook mobility bonus/penalty
@@ -602,7 +625,7 @@ fn non_pawn_material(piece: Piece) -> i32 {
     }
 }
 
-fn phase(board: &Board) -> i32 {
+pub fn phase(board: &Board) -> i32 {
     const MG_LIMIT: i32 = 15258;
     const EG_LIMIT: i32 = 3915;
 
@@ -680,7 +703,7 @@ pub const DOUBLED_PAWN_MASK: [u64; 64] = [
     72058697861366017, 144117395722732034, 288234791445464068, 576469582890928136, 1152939165781856272, 2305878331563712544, 4611756663127425088, 9223513326254850176,
     282578800148737, 565157600297474, 1130315200594948, 2260630401189896, 4521260802379792, 9042521604759584, 18085043209519168, 36170086419038336,
 ];
-const CENTER_MASK: u64 = 103481868288;
+pub const CENTER_MASK: u64 = 103481868288;
 #[rustfmt::skip]
 pub const KING_SHELTER_MASK: [[u64; 64]; 2] = [
     [
@@ -710,7 +733,7 @@ pub const ROOK_OUTPOST_MASK: [BitBoard; 2] = [BitBoard(55102866016174080), BitBo
 #[cfg(test)]
 mod test {
     use crate::evaluation::{
-        CONNECTED_PAWN_BONUS, DOUBLE_SUPPORTED_PAWN_MASKS, OUTPOST_MASK, Value, WHITE,
+        CONNECTED_PAWN_BONUS, DOUBLE_SUPPORTED_PAWN_MASKS, OUTPOST_MASK, TEMPO, Value, WHITE,
         connected_pawns, evaluate,
     };
     use laura_core::{BitBoard, Board};
@@ -719,7 +742,7 @@ mod test {
     #[test]
     fn position_evaluation_equal() {
         let board: Board = Board::default();
-        assert_eq!(evaluate(&board), 20);
+        assert_eq!(evaluate(&board), TEMPO);
     }
 
     #[test]
