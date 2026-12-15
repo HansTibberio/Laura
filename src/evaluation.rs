@@ -57,12 +57,12 @@ impl Mul for Value {
 }
 
 pub const PIECE_VALUE: [Value; 6] = [
-    Value(123, 71),     // Pawns
-    Value(465, 315),    // Knights
-    Value(535, 358),    // Bishops
-    Value(690, 553),    // Rooks
-    Value(1480, 1084),  // Queens
-    Value(0, 0),        // Kings
+    Value(123, 71),    // Pawns
+    Value(465, 315),   // Knights
+    Value(535, 358),   // Bishops
+    Value(690, 553),   // Rooks
+    Value(1480, 1084), // Queens
+    Value(0, 0),       // Kings
 ];
 
 #[rustfmt::skip]
@@ -148,14 +148,14 @@ pub const PASSED_PAWN_BONUS: [Value; 8] = [
     Value(0, 0),    // Rank 8
 ];
 pub const PASSED_PAWN_ENDGAME_BONUS: [Value; 8] = [
-    Value(0, 0),        // Rank 1
-    Value(-14, 10),     // Rank 2
-    Value(-34, 7),      // Rank 3
-    Value(-54, 7),      // Rank 4
-    Value(-53, -9),     // Rank 5
-    Value(-145, 20),    // Rank 6
-    Value(-100, 32),    // Rank 7
-    Value(0, 0),        // Rank 8
+    Value(0, 0),     // Rank 1
+    Value(-14, 10),  // Rank 2
+    Value(-34, 7),   // Rank 3
+    Value(-54, 7),   // Rank 4
+    Value(-53, -9),  // Rank 5
+    Value(-145, 20), // Rank 6
+    Value(-100, 32), // Rank 7
+    Value(0, 0),     // Rank 8
 ];
 pub const ISOLATED_PAWN: Value = Value(-15, -4);
 pub const DOUBLED_PAWN_PENALTY: [Value; 8] = [
@@ -169,14 +169,14 @@ pub const DOUBLED_PAWN_PENALTY: [Value; 8] = [
     Value(-2, -12), // File H
 ];
 pub const CONNECTED_PAWN_BONUS: [Value; 8] = [
-    Value(0, 0),    // Rank One
-    Value(8, -2),   // Rank Two
-    Value(27, 10),  // Rank Three
-    Value(25, 13),  // Rank Four
-    Value(24, 23),  // Rank Five
-    Value(27, 31),  // Rank Six
-    Value(150, 8),  // Rank Seven
-    Value(0, 0),    // Rank Eight
+    Value(0, 0),   // Rank One
+    Value(8, -2),  // Rank Two
+    Value(27, 10), // Rank Three
+    Value(25, 13), // Rank Four
+    Value(24, 23), // Rank Five
+    Value(27, 31), // Rank Six
+    Value(150, 8), // Rank Seven
+    Value(0, 0),   // Rank Eight
 ];
 pub const DOUBLE_SUPPORTED_PAWN_BONUS: [Value; 8] = [
     Value(0, 0),
@@ -222,62 +222,62 @@ pub const KNIGHT_MOBILITY_BONUS: [Value; 9] = [
 ];
 pub const BISHOP_PAIR: Value = Value(35, 64);
 pub const OUTPOST_BISHOP_BONUS: [Value; 8] = [
-    Value(0, 0),    // Rank One
-    Value(0, 0),    // Rank Two
-    Value(0, 0),    // Rank Three
-    Value(-1, 7),   // Rank Four
-    Value(27, -3),  // Rank Five
-    Value(43, -5),  // Rank Six
-    Value(89, 8),   // Rank Seven
-    Value(0, 0),    // Rank Eight
+    Value(0, 0),   // Rank One
+    Value(0, 0),   // Rank Two
+    Value(0, 0),   // Rank Three
+    Value(-1, 7),  // Rank Four
+    Value(27, -3), // Rank Five
+    Value(43, -5), // Rank Six
+    Value(89, 8),  // Rank Seven
+    Value(0, 0),   // Rank Eight
 ];
 pub const BISHOP_MOBILITY_BONUS: [Value; 14] = [
-    Value(-60, -80),    // 0
-    Value(-30, -50),    // 1
-    Value(1, -60),      // 2
-    Value(20, -42),     // 3
-    Value(31, -32),     // 4
-    Value(40, -20),     // 5
-    Value(49, -9),      // 6
-    Value(58, 0),       // 7
-    Value(69, 7),       // 8
-    Value(69, 11),      // 9
-    Value(81, 16),      // 10
-    Value(92, 9),       // 11
-    Value(90, 15),      // 12
-    Value(123, 5),      // 13
+    Value(-60, -80), // 0
+    Value(-30, -50), // 1
+    Value(1, -60),   // 2
+    Value(20, -42),  // 3
+    Value(31, -32),  // 4
+    Value(40, -20),  // 5
+    Value(49, -9),   // 6
+    Value(58, 0),    // 7
+    Value(69, 7),    // 8
+    Value(69, 11),   // 9
+    Value(81, 16),   // 10
+    Value(92, 9),    // 11
+    Value(90, 15),   // 12
+    Value(123, 5),   // 13
 ];
 pub const OPEN_FILE_ROOK: [Value; 2] = [Value(21, 17), Value(51, 6)];
 pub const ROOK_ON_SEVENTH: Value = Value(-52, 33);
 pub const ROOK_MOBILITY_BONUS: [Value; 15] = [
-    Value(-30, -60),    // 0
-    Value(-20, -40),    // 1
-    Value(32, -2),      // 2
-    Value(47, 10),      // 3
-    Value(50, 24),      // 4
-    Value(56, 30),      // 5
-    Value(58, 41),      // 6
-    Value(63, 45),      // 7
-    Value(71, 46),      // 8
-    Value(70, 52),      // 9
-    Value(78, 55),      // 10
-    Value(81, 58),      // 11
-    Value(81, 64),      // 12
-    Value(95, 72),      // 13
-    Value(102, 65),     // 14
+    Value(-30, -60), // 0
+    Value(-20, -40), // 1
+    Value(32, -2),   // 2
+    Value(47, 10),   // 3
+    Value(50, 24),   // 4
+    Value(56, 30),   // 5
+    Value(58, 41),   // 6
+    Value(63, 45),   // 7
+    Value(71, 46),   // 8
+    Value(70, 52),   // 9
+    Value(78, 55),   // 10
+    Value(81, 58),   // 11
+    Value(81, 64),   // 12
+    Value(95, 72),   // 13
+    Value(102, 65),  // 14
 ];
 pub const OUTPOST_ROOK_BONUS: [Value; 8] = [
-    Value(0, 0),        // Rank One
-    Value(0, 0),        // Rank Two
-    Value(0, 0),        // Rank Three
-    Value(-25, -15),    // Rank Four
-    Value(7, -5),       // Rank Five
-    Value(4, 5),        // Rank Six
-    Value(-8, 27),      // Rank Seven
-    Value(0, 0),        // Rank Eight
+    Value(0, 0),     // Rank One
+    Value(0, 0),     // Rank Two
+    Value(0, 0),     // Rank Three
+    Value(-25, -15), // Rank Four
+    Value(7, -5),    // Rank Five
+    Value(4, 5),     // Rank Six
+    Value(-8, 27),   // Rank Seven
+    Value(0, 0),     // Rank Eight
 ];
 pub const QUEEN_MOBILITY_BONUS: [Value; 28] = [
-    Value(-60, -80),    // 0
+    Value(-60, -80), // 0
     Value(-50, -70),
     Value(-40, -60),
     Value(-35, -50),
@@ -287,7 +287,7 @@ pub const QUEEN_MOBILITY_BONUS: [Value; 28] = [
     Value(141, -54),
     Value(139, -15),
     Value(147, 4),
-    Value(148, 3),      // 10
+    Value(148, 3), // 10
     Value(147, 22),
     Value(152, 38),
     Value(157, 44),
@@ -297,14 +297,14 @@ pub const QUEEN_MOBILITY_BONUS: [Value; 28] = [
     Value(171, 71),
     Value(174, 80),
     Value(177, 84),
-    Value(181, 83),     // 20
+    Value(181, 83), // 20
     Value(180, 89),
     Value(178, 97),
     Value(191, 84),
     Value(202, 81),
     Value(234, 73),
     Value(171, 78),
-    Value(512, 29),     // 27
+    Value(512, 29), // 27
 ];
 pub const OPEN_FILE_KING: [Value; 2] = [Value(-26, -15), Value(-74, -16)];
 pub const SHIELD_PENALTY: [Value; 4] = [Value(-5, -18), Value(13, 14), Value(23, 25), Value(34, 7)];
