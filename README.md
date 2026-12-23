@@ -115,6 +115,7 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 
 ### Evaluation
 
+-   Evaluation parameters tuned using 1.428 M positions from the Zurichess quiet-labeled.v7.epd dataset
 -   Hand-crafted, tapered evaluation (midgame / endgame phase interpolation)
 -   Material and piece-square tables
 -   Pawn structure: passed, isolated, doubled, connected/phalanx and central pawns
