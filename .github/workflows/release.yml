@@ -46,7 +46,7 @@ jobs:
         env:
           RUSTFLAGS: '${{ matrix.rustflags }}'
         run: |
-          if [ "${{ matrix.bin_initials}}" == "x86-64-v3" || "${{ matrix.bin_initials}}" == "x86-64-v4" ]; then
+          if [[ "${{ matrix.bin_initials }}" == "x86-64-v3" || "${{ matrix.bin_initials }}" == "x86-64-v4" ]]; then
             cargo build --release --bin laura --features=bmi2
           else
             cargo build --release --bin laura
