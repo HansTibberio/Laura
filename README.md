@@ -66,9 +66,9 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 -   Fail-soft negamax with alpha-beta pruning
 -   Principal Variation Search (PVS)
 -   Iterative deepening
--   Aspiration windows with progressive widening
+-   Aspiration windows with progressive widening and depth reduction on fail-high
 -   Quiescence search (with check evasions)
--   Check extensions
+-   Check extensions (PV nodes at the horizon)
 -   Singular Extensions:
     -   Double extensions (limited per search path)
     -   Multi-cut pruning
@@ -77,7 +77,12 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 -   Mate distance pruning
 -   Search stack with per-ply static evaluation and move history
 -   *Improving* heuristic (static eval compared against 2 and 4 plies back)
--   TT-adjusted static evaluation
+-   Static evaluation adjusted by the TT and by correction histories:
+    -   Pawn structure
+    -   Non-pawn material (one table per side)
+    -   Minor pieces
+    -   Major pieces
+    -   Continuation (2 and 4 plies)
 -   Draw detection: fifty-move rule, repetitions and insufficient material
 
 ### Pruning & Reductions
@@ -87,13 +92,12 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 -   Null Move Pruning (NMP, depth-adaptive reduction with zugzwang guard)
 -   Futility Pruning
 -   Late Move Pruning (LMP)
--   History Leaf Pruning
+-   History Leaf Pruning (depth-based margin, *improving*-aware)
 -   SEE pruning for quiet moves and captures
--   Late Move Reductions (LMR), logarithmic table adjusted by:
-    -   PV / cut-node status
-    -   *Improving* flag
-    -   Checks given
-    -   Quiet history score
+-   Late Move Reductions (LMR) in fractional plies, with separate logarithmic tables for quiet and tactical moves:
+    -   Quiet moves adjusted by PV / cut-node status, TT-PV, *improving* flag, checks given, tactical TT move and quiet history score
+    -   Tactical moves adjusted by capture history
+    -   Deeper / shallower re-searches after a reduced fail-high
 -   Quiescence search pruning:
     -   Delta pruning
     -   SEE pruning
@@ -105,17 +109,17 @@ You can also download a precompiled binary from the [Releases][release-link] sec
     -   Good captures (MVV + capture history, lazy SEE)
     -   Killer moves (2 slots)
     -   Countermove
-    -   Quiets (butterfly history + continuation history)
+    -   Quiets (butterfly, continuation and pawn history + safe check bonus)
     -   Bad captures
 -   History heuristics with gravity:
-    -   Butterfly history
+    -   Butterfly history, indexed by threats on the origin and destination squares
     -   Capture history
     -   Continuation history (1, 2 and 4 plies)
+    -   Pawn history, indexed by pawn structure
 -   Static Exchange Evaluation (SEE)
 
 ### Evaluation
 
--   Evaluation parameters tuned using 1.428 M positions from the Zurichess quiet-labeled.v7.epd dataset
 -   Hand-crafted, tapered evaluation (midgame / endgame phase interpolation)
 -   Material and piece-square tables
 -   Pawn structure: passed, isolated, doubled, connected/phalanx and central pawns
@@ -125,6 +129,7 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 -   Rooks on open / semi-open files and on the 7th rank
 -   King safety: pawn shelter, open files and pawn storms
 -   Tempo bonus
+-   Evaluation parameters tuned using 1.428 M positions from the Zurichess `quiet-labeled.v7.epd` dataset
 
 ### Transposition Table
 
@@ -140,13 +145,23 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 
 -   Lazy SMP (multithreaded search) with staggered start depths
 -   Best-move selection by voting among threads at the deepest completed iteration
--   Soft / hard time limits with move overhead
+-   Soft / hard time limits with configurable move overhead
+-   Soft limit scaled by best-move stability and the fraction of root nodes spent on the best move
 -   Supports `depth`, `nodes`, `movetime`, `wtime/btime/winc/binc`, `movestogo` and `infinite`
 
 ### UCI Interface
 
--   Options: `Hash` (up to 1 TB) and `Threads` (up to 512)
--   Extra commands: `perft`, `dperft` (divided perft), `eval`, `print`
+| Option          | Type   | Default | Range        | Description                                                    |
+|-----------------|--------|---------|--------------|----------------------------------------------------------------|
+| `Hash`          | spin   | 16      | 1 to 1048576 | Transposition table size in MB                                 |
+| `Threads`       | spin   | 1       | 1 to 512     | Number of search threads                                       |
+| `Clear Hash`    | button | -       | -            | Clears the transposition table and all history tables          |
+| `Move Overhead` | spin   | 50      | 0 to 5000    | Time reserved for communication lag, in milliseconds           |
+| `UCI_ShowWDL`   | check  | false   | -            | Adds win/draw/loss probabilities to the `info` output          |
+| `Normalize`     | check  | true    | -            | Reports normalized scores (100 cp = 50 % win probability)      |
+
+-   Win/Draw/Loss (WDL) model based on material count
+-   Extra commands: `bench` (OpenBench compatible), `perft`, `dperft` (divided perft), `eval`, `print`
 
 ## License
 
