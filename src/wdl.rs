@@ -34,11 +34,11 @@ pub fn wdl_material(board: &Board) -> i32 {
     pawns + 3 * minors + 5 * rooks + 9 * queens
 }
 
-const AS: [f64; 4] = [-683.16337758, 2054.38886077, -2012.52971720, 754.95189068];
-const BS: [f64; 4] = [10.07175585, 60.61936450, -102.68327937, 140.70486988];
+const AS: [f64; 4] = [-1134.96480137, 3273.84764664, -3052.63096898, 1036.78888842];
+const BS: [f64; 4] = [-261.12773289, 778.64824802, -704.87722729, 248.97095993];
 
 // Internal value equal to 1 pawn (100 cp) at the reference material = 58.
-pub const NORMALIZE_TO_PAWN_VALUE: i32 = 114;
+pub const NORMALIZE_TO_PAWN_VALUE: i32 = 123;
 
 #[inline]
 fn win_rate_params(material: i32) -> (f64, f64) {
