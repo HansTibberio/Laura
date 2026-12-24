@@ -14,9 +14,7 @@
 
 </div>
 
-**Laura** is a multi-threaded, [UCI][uci-link]-compatible chess engine written in Rust, designed with a focus on speed, modularity, and tactical strength.
-
-The engine is built on top of [laura_core][laura_core-link], a dedicated high-performance move generation library developed as a separate project.
+**Laura** is a multi-threaded, [UCI][uci-link]-compatible chess engine written in Rust,built on top of [laura_core][laura_core-link], a dedicated high-performance move generation library developed as a separate project.
 
 ## Installation & Compilation
 
