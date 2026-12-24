@@ -149,7 +149,7 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 -   Soft limit scaled by best-move stability and the fraction of root nodes spent on the best move
 -   Supports `depth`, `nodes`, `movetime`, `wtime/btime/winc/binc`, `movestogo` and `infinite`
 
-### UCI Interface
+## UCI Interface
 
 | Option          | Type   | Default | Range        | Description                                                    |
 |-----------------|--------|---------|--------------|----------------------------------------------------------------|
@@ -162,6 +162,32 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 
 -   Win/Draw/Loss (WDL) model based on material count
 -   Extra commands: `bench` (OpenBench compatible), `perft`, `dperft` (divided perft), `eval`, `print`
+
+## Acknowledgements
+
+Laura would not exist without the open-source chess programming community. Special thanks to:
+
+### Engines & Libraries
+
+-   [Carp][carp-link] by Andrea Sgobbi: the main reference for Laura since the beginning. The SEE and several parts of **laura_core** (board, make move and castling rights) are based on it.
+-   [Belette][belette-link] by Vincent Bab: the legal move generator of **laura_core** is adapted from its own.
+-   [Cozy Chess][cozy-link] by analog-hors: PEXT bitboards and en passant generation in **laura_core**.
+-   [Pleco][pleco-link]: the move list structure of **laura_core**.
+-   [Stockfish][stockfish-link]: game phase calculation, the approach behind the WDL model, and countless ideas shared with the whole community.
+-   [Ethereal][ethereal-link] by Andrew Grant: the `bench` positions.
+-   [Leorik][leorik-link] by Thomas Jahn: the SEE test suite.
+
+### Data & Knowledge
+
+-   Volker Annuss and Niklas Fiekas, for publishing the [black magic numbers][magics-link] used in **laura_core**.
+-   Ronald Friederich, for the [PeSTO][pesto-link] piece-square tables, the starting point of Laura's tuned evaluation.
+-   Alexandru Moșoi, author of [Zurichess][zurichess-link], for the `quiet-labeled.v7.epd` dataset.
+-   The [Chess Programming Wiki][cpw-link] and the [TalkChess][talkchess-link] forum.
+
+### Testing
+
+-   [fastchess][fastchess-link], used to run every SPRT test.
+-   Stefan Pohl, for the [UHO][uho-link] opening concept, and the Stockfish team for the [book][books-link] used in testing.
 
 ## License
 
@@ -177,3 +203,19 @@ This project is licensed under **GPLv3**. See the [LICENSE][license-link] file f
 [uci-link]:https://en.wikipedia.org/wiki/Universal_Chess_Interface
 [rust-link]:https://www.rust-lang.org/
 [laura_core-link]:https://github.com/HansTibberio/laura_core
+
+[carp-link]:https://github.com/dede1751/carp
+[belette-link]:https://github.com/vincentbab/Belette
+[cozy-link]:https://github.com/analog-hors/cozy-chess
+[pleco-link]:https://github.com/pleco-rs/Pleco
+[stockfish-link]:https://github.com/official-stockfish/Stockfish
+[ethereal-link]:https://github.com/AndyGrant/Ethereal
+[leorik-link]:https://github.com/lithander/Leorik
+[magics-link]:https://www.talkchess.com/forum/viewtopic.php?p=726160
+[pesto-link]:https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function
+[zurichess-link]:https://bitbucket.org/zurichess/zurichess
+[cpw-link]:https://www.chessprogramming.org/
+[talkchess-link]:https://talkchess.com/
+[fastchess-link]:https://github.com/Disservin/fastchess
+[uho-link]:https://www.sp-cc.de/unbalanced-human-openings.htm
+[books-link]:https://github.com/official-stockfish/books
