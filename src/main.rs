@@ -33,6 +33,13 @@ fn main() {
         return;
     }
 
+    // `laura tune <file.epd>...`: tune the evaluation weights
+    #[cfg(feature = "tune")]
+    if args.get(1).map(String::as_str) == Some("tune") {
+        laura_engine::tune(&args[2..]);
+        return;
+    }
+
     uci_start();
     uci_listener();
 }

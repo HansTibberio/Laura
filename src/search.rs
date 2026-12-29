@@ -391,7 +391,7 @@ impl Position {
         } else {
             raw_eval = match tt_entry {
                 Some(entry) if entry.evaluation != -INFINITY => entry.evaluation,
-                _ => self.evaluate(),
+                _ => self.evaluate(thread),
             };
             let corrected: Evaluation =
                 thread.corrected_eval(raw_eval, self.board().side(), &corr_keys);
@@ -849,7 +849,7 @@ impl Position {
 
         let in_check: bool = self.in_check();
         if thread.ply >= MAX_PLY {
-            return if in_check { 0 } else { self.evaluate() };
+            return if in_check { 0 } else { self.evaluate(thread) };
         }
 
         // Stop searching if the position is a rule-based draw
@@ -903,7 +903,7 @@ impl Position {
             // Corrected static evaluation (quiescence reads the tables, never updates them)
             raw_eval = match tt_entry {
                 Some(entry) if entry.evaluation != -INFINITY => entry.evaluation,
-                _ => self.evaluate(),
+                _ => self.evaluate(thread),
             };
             let corrected: Evaluation =
                 thread.corrected_eval(raw_eval, self.board().side(), &self.corr_keys());

@@ -118,16 +118,22 @@ You can also download a precompiled binary from the [Releases][release-link] sec
 
 ### Evaluation
 
--   Hand-crafted, tapered evaluation (midgame / endgame phase interpolation)
+-   Hand-crafted, tapered evaluation (midgame / endgame phase interpolation), split by term in `src/eval/`
 -   Material and piece-square tables
--   Pawn structure: passed, isolated, doubled, connected/phalanx and central pawns
--   Piece mobility (knights, bishops, rooks, queens)
--   Outposts (knights, bishops, rooks)
+-   Pawn structure: passed, isolated, doubled, backward, weak unopposed, connected/phalanx and central pawns
+-   Passed pawns: blockade, safety of the path, king distances and rook support
+-   Safe mobility (knights, bishops, rooks, queens), limited by pins and enemy pawns
+-   Outposts (knights, bishops, rooks), bad bishops, long diagonals and trapped rooks
 -   Bishop pair
--   Rooks on open / semi-open files and on the 7th rank
--   King safety: pawn shelter, open files and pawn storms
+-   Rooks on open / semi-open files, on the 7th rank and on the queen's file
+-   King safety: pawn shelter and storms, and non-linear king danger (attackers, weak squares, safe checks)
+-   Threats: attacks by pawns, minors, rooks and king, hanging pieces, pawn pushes and queen attacks
+-   Space, restriction of enemy moves, and piece values that depend on how closed the position is
+-   Endgame scaling (opposite-colored bishops, few or no pawns)
+-   Per-thread pawn hash table
 -   Tempo bonus
--   Evaluation parameters tuned using 1.428 M positions from the Zurichess `quiet-labeled.v7.epd` dataset
+-   Evaluation weights tuned using 7.15 M positions from the `lichess-big3-resolved` dataset
+-   Built-in Texel tuner: `cargo run --release --features tune -- tune <file.epd>...`
 
 ### Transposition Table
 

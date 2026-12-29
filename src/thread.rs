@@ -27,6 +27,7 @@ use crate::config::{
     CORR_WEIGHT_NON_PAWN, CORR_WEIGHT_PAWN, MAX_MATE, MAX_PLY, MOVE_OVERHEAD, PAWN_BONUS_MULT,
     PAWN_MALUS_MULT, QUIET_BONUS_MULT, QUIET_MALUS_MULT,
 };
+use crate::eval::PawnTable;
 use crate::search::{Evaluation, Score};
 use crate::tables::{
     CaptureHistory, ContKey, ContinuationCorrectionHistory, ContinuationHistory, CorrKeys,
@@ -158,6 +159,8 @@ pub struct Thread {
     pub major_corr: CorrectionHistory,
     pub cont_corr: ContinuationCorrectionHistory,
 
+    pub pawn_table: PawnTable,
+
     pub nodes: u64,
     pub ply: usize,
     pub seldepth: usize,
@@ -193,6 +196,7 @@ impl Thread {
             minor_corr: CorrectionHistory::default(),
             major_corr: CorrectionHistory::default(),
             cont_corr: ContinuationCorrectionHistory::default(),
+            pawn_table: PawnTable::default(),
             stack: [Stack::default(); MAX_PLY],
             root_nodes: Box::new([[0; 64]; 64]),
         }
@@ -465,6 +469,11 @@ impl ThreadPool {
 
     pub fn stop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+    }
+
+    // Static evaluation of a position, using the main thread's caches.
+    pub fn evaluate(&mut self, position: &Position) -> i32 {
+        position.evaluate(&mut self.main)
     }
 
     pub fn resize(&mut self, threads: usize) {

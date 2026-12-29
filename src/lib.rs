@@ -23,7 +23,7 @@
 
 mod bench;
 mod config;
-mod evaluation;
+mod eval;
 mod legality;
 mod movepicker;
 mod position;
@@ -38,6 +38,8 @@ mod wdl;
 
 pub use bench::bench;
 pub use config::BENCH_DEPTH;
+#[cfg(feature = "tune")]
+pub use eval::tuner::tune;
 pub use position::Position;
 pub use thread::ThreadPool;
 pub use timer::TimeManager;

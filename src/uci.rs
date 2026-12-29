@@ -409,7 +409,7 @@ pub fn uci_loop(receiver: Receiver<Result<UCICommand, UCIError>>, stop: Arc<Atom
                 if position.in_check() {
                     println!("none: king in check.");
                 } else {
-                    println!("{}", position.evaluate());
+                    println!("{}", threadpool.evaluate(&position));
                 }
             }
             Ok(UCICommand::License) => {

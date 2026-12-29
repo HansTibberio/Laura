@@ -21,7 +21,7 @@
 
 //! Position management.
 
-use crate::{evaluation, tables::CorrKeys, thread::Thread};
+use crate::{eval, tables::CorrKeys, thread::Thread};
 use laura_core::{
     AllMoves, BitBoard, Board, Color, Move, Piece, PieceType, enumerate_legal_moves,
     get_bishop_attacks, get_king_attacks, get_knight_attacks, get_rook_attacks,
@@ -163,8 +163,8 @@ impl Position {
     }
 
     #[inline(always)]
-    pub fn evaluate(&self) -> i32 {
-        evaluation::evaluate(&self.board)
+    pub fn evaluate(&self, thread: &mut Thread) -> i32 {
+        eval::evaluate(&self.board, self.pawn_key(), &mut thread.pawn_table)
     }
 
     // Pawn structure key (both colors), shared by the pawn correction and pawn histories.
