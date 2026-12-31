@@ -31,8 +31,7 @@ use crate::{
         MATE, MAX_DELTA, MAX_MATE, MAX_PLY, SE_BETA_SCALE, SE_DOUBLE_LIMIT, SE_DOUBLE_MARGIN,
         SE_MIN_DEPTH, SE_TT_DEPTH_MARGIN, TM_MIN_DEPTH,
     },
-    movepicker::MovePicker,
-    movepicker::{captured_type, moving_piece},
+    movepicker::{MovePicker, Stage, captured_type, moving_piece},
     position::Position,
     see::SEE,
     tables::CorrKeys,
@@ -566,7 +565,12 @@ impl Position {
                 } else {
                     -20 * (depth * depth) as i32
                 };
-                if best_score > -MAX_MATE && depth <= 9 && !SEE::see(self.board(), mv, see_margin) {
+                // Good captures already passed SEE >= 0 in the picker, and the margin is negative.
+                if best_score > -MAX_MATE
+                    && depth <= 9
+                    && picker.stage() != Stage::GoodCaptures
+                    && !SEE::see(self.board(), mv, see_margin)
+                {
                     continue;
                 }
             }
@@ -959,7 +963,8 @@ impl Position {
                 }
 
                 // Quiescence SEE Pruning
-                if move_count > 1 && !SEE::see(self.board(), mv, 0) {
+                // The picker already ran this SEE: only its bad captures fail it.
+                if move_count > 1 && picker.stage() == Stage::BadCaptures {
                     continue;
                 }
             }
