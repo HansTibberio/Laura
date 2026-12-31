@@ -31,7 +31,7 @@ use crate::eval::PawnTable;
 use crate::search::{Evaluation, Score};
 use crate::tables::{
     CaptureHistory, ContKey, ContinuationCorrectionHistory, ContinuationHistory, CorrKeys,
-    CorrectionHistory, CountermoveTable, HistoryTable, PawnHistory, history_bonus,
+    CorrectionHistory, CountermoveTable, HistoryTable, NO_CONT_KEY, PawnHistory, history_bonus,
 };
 use crate::{
     TimeManager,
@@ -41,7 +41,7 @@ use crate::{
     timer::TimeControl,
     transposition::TranspositionTable,
 };
-use laura_core::{BitBoard, Color, Move, MoveList, Piece, PieceType, Square, legal_moves};
+use laura_core::{BitBoard, Color, Move, MoveList, Piece, PieceType, legal_moves};
 use std::{
     collections::HashMap,
     iter::once,
@@ -75,16 +75,27 @@ impl Default for SearchOptions {
     }
 }
 
-#[derive(Copy, Clone, Debug, Default)]
+#[derive(Copy, Clone, Debug)]
 pub struct Stack {
-    pub score: Score,
     pub static_eval: Evaluation,
-    pub move_made: Option<Move>,
-    pub piece_moved: Option<Piece>,
+    // (piece, to) of the move played at this ply, NO_CONT_KEY for a null move.
+    pub cont_key: ContKey,
     pub excluded: Option<Move>,
     pub double_exts: u8,
     // The position is a PV node now or was stored as one in the TT.
     pub tt_pv: bool,
+}
+
+impl Default for Stack {
+    fn default() -> Self {
+        Self {
+            static_eval: 0,
+            cont_key: NO_CONT_KEY,
+            excluded: None,
+            double_exts: 0,
+            tt_pv: false,
+        }
+    }
 }
 
 // Plies back used as continuation history contexts (1 = opponent's last move).
@@ -94,7 +105,7 @@ pub const CONT_PLIES: [usize; 3] = [1, 2, 4];
 pub const CONT_CORR_PLIES: [usize; 2] = [2, 4];
 
 // Continuation history keys for the current node, one per entry in CONT_PLIES.
-pub type ContKeys = [Option<ContKey>; 3];
+pub type ContKeys = [ContKey; 3];
 
 // A move searched at a node, with the data needed to update histories afterwards.
 #[derive(Copy, Clone, Debug)]
@@ -225,16 +236,14 @@ impl Thread {
 
     #[inline(always)]
     pub fn push_move(&mut self, piece: Piece, mv: Move) {
-        self.stack[self.ply].piece_moved = Some(piece);
-        self.stack[self.ply].move_made = Some(mv);
+        self.stack[self.ply].cont_key = ContinuationHistory::key(piece, mv.get_dest());
         self.ply += 1;
         self.nodes += 1;
     }
 
     #[inline(always)]
     pub fn push_null(&mut self) {
-        self.stack[self.ply].piece_moved = None;
-        self.stack[self.ply].move_made = None;
+        self.stack[self.ply].cont_key = NO_CONT_KEY;
         self.ply += 1;
         self.nodes += 1;
     }
@@ -244,34 +253,33 @@ impl Thread {
         self.ply -= 1;
     }
 
-    // The move played plies_back plies before the current node, if it was a real move.
+    // Key (piece, to) of the move played plies_back plies before the current node.
+    // A null move or the root boundary gives NO_CONT_KEY.
     #[inline(always)]
-    fn previous(&self, plies_back: usize) -> Option<(Piece, Move)> {
+    fn previous(&self, plies_back: usize) -> ContKey {
         if self.ply < plies_back {
-            return None;
+            return NO_CONT_KEY;
         }
-        let entry: &Stack = &self.stack[self.ply - plies_back];
-        match (entry.piece_moved, entry.move_made) {
-            (Some(piece), Some(mv)) => Some((piece, mv)),
-            _ => None,
-        }
+        self.stack[self.ply - plies_back].cont_key
     }
 
     // Continuation history keys for the current node (1, 2 and 4 plies back).
-    // A null move or the root boundary leaves the corresponding slot empty.
     #[inline(always)]
     pub fn cont_keys(&self) -> ContKeys {
-        CONT_PLIES.map(|back| {
-            self.previous(back)
-                .map(|(piece, mv)| ContinuationHistory::key(piece, mv.get_dest()))
-        })
+        [
+            self.previous(CONT_PLIES[0]),
+            self.previous(CONT_PLIES[1]),
+            self.previous(CONT_PLIES[2]),
+        ]
     }
 
     // Countermove stored for the opponent's last move.
     #[inline(always)]
     pub fn countermove(&self) -> Option<Move> {
-        self.previous(1)
-            .and_then(|(piece, mv)| self.countermoves.get(piece, mv.get_dest()))
+        match self.previous(1) {
+            NO_CONT_KEY => None,
+            key => self.countermoves.get(key),
+        }
     }
 
     // Combined quiet-move history used for ordering, pruning and LMR.
@@ -287,45 +295,22 @@ impl Thread {
         keys: &ContKeys,
         threats: BitBoard,
     ) -> i32 {
-        let mut score: i32 = self.history.get_score(mv, side, threats);
-        if let Some(key) = keys[0] {
-            score += self.continuation_history.get_score(key, piece, mv);
-        }
-        if let Some(key) = keys[1] {
-            score += self.continuation_history.get_score(key, piece, mv);
-        }
-        if let Some(key) = keys[2] {
-            score += self.continuation_history.get_score(key, piece, mv) / 2;
-        }
-        score
+        self.history.get_score(mv, side, threats)
+            + self.continuation_history.get_score(keys[0], piece, mv)
+            + self.continuation_history.get_score(keys[1], piece, mv)
+            + self.continuation_history.get_score(keys[2], piece, mv) / 2
     }
 
-    // Continuation correction contexts (2 and 4 plies back) and the last move (piece, to).
-    // A null move as last move disables the table; a null context only empties its slot.
-    #[inline(always)]
-    fn cont_corr_contexts(&self) -> Option<(Piece, Square, [Option<ContKey>; 2])> {
-        let (piece, mv) = self.previous(1)?;
-        let contexts = CONT_CORR_PLIES.map(|back| {
-            self.previous(back)
-                .map(|(ctx_piece, ctx_mv)| ContinuationHistory::key(ctx_piece, ctx_mv.get_dest()))
-        });
-        Some((piece, mv.get_dest(), contexts))
-    }
-
-    // Continuation correction value; the 4-ply context is read at half weight.
+    // Continuation correction value (contexts 2 and 4 plies back); the 4-ply context is
+    // read at half weight. A null move as last move disables the table.
     #[inline(always)]
     fn cont_correction(&self) -> i32 {
-        let Some((piece, to, [ctx2, ctx4])) = self.cont_corr_contexts() else {
+        let last: ContKey = self.previous(1);
+        if last == NO_CONT_KEY {
             return 0;
-        };
-        let mut value: i32 = 0;
-        if let Some(ctx) = ctx2 {
-            value += self.cont_corr.get(ctx, piece, to);
         }
-        if let Some(ctx) = ctx4 {
-            value += self.cont_corr.get(ctx, piece, to) / 2;
-        }
-        value
+        self.cont_corr.get(self.previous(CONT_CORR_PLIES[0]), last)
+            + self.cont_corr.get(self.previous(CONT_CORR_PLIES[1]), last) / 2
     }
 
     // Static evaluation adjusted by the correction histories.
@@ -363,9 +348,11 @@ impl Thread {
         self.minor_corr.update(side, keys.minor, bonus);
         self.major_corr.update(side, keys.major, bonus);
 
-        if let Some((piece, to, contexts)) = self.cont_corr_contexts() {
-            for ctx in contexts.into_iter().flatten() {
-                self.cont_corr.update(ctx, piece, to, bonus);
+        let last: ContKey = self.previous(1);
+        if last != NO_CONT_KEY {
+            for back in CONT_CORR_PLIES {
+                let context: ContKey = self.previous(back);
+                self.cont_corr.update(context, last, bonus);
             }
         }
     }
@@ -395,7 +382,7 @@ impl Thread {
             self.history.add_score(best.mv, side, threats, quiet_bonus);
             self.pawn_history
                 .add_score(pawn_key, best.piece, best.mv, pawn_bonus);
-            for key in keys.iter().flatten() {
+            for key in keys {
                 self.continuation_history
                     .add_score(*key, best.piece, best.mv, cont_bonus);
             }
@@ -408,7 +395,7 @@ impl Thread {
                     .add_score(tried.mv, side, threats, -quiet_malus);
                 self.pawn_history
                     .add_score(pawn_key, tried.piece, tried.mv, -pawn_malus);
-                for key in keys.iter().flatten() {
+                for key in keys {
                     self.continuation_history
                         .add_score(*key, tried.piece, tried.mv, -cont_malus);
                 }
@@ -416,9 +403,9 @@ impl Thread {
 
             // Refutation moves
             self.killer.store(self.ply, best.mv);
-            if let Some((prev_piece, prev_mv)) = self.previous(1) {
-                self.countermoves
-                    .store(prev_piece, prev_mv.get_dest(), best.mv);
+            let last: ContKey = self.previous(1);
+            if last != NO_CONT_KEY {
+                self.countermoves.store(last, best.mv);
             }
         } else {
             let capt_bonus: i32 = history_bonus(depth, CAPT_BONUS_MULT);

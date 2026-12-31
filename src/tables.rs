@@ -126,32 +126,37 @@ impl HistoryTable {
 // Using the colored piece avoids mixing white and black refutations in the same slot.
 #[derive(Debug, Copy, Clone)]
 pub struct CountermoveTable {
-    table: [[Option<Move>; 64]; Piece::NUM_PIECES],
+    table: [Option<Move>; Piece::NUM_PIECES * 64],
 }
 
 impl Default for CountermoveTable {
     fn default() -> Self {
         Self {
-            table: [[None; 64]; Piece::NUM_PIECES],
+            table: [None; Piece::NUM_PIECES * 64],
         }
     }
 }
 
 impl CountermoveTable {
     #[inline(always)]
-    pub fn store(&mut self, prev_piece: Piece, prev_to: Square, response: Move) {
-        self.table[prev_piece.to_index()][prev_to.to_index()] = Some(response);
+    pub fn store(&mut self, prev: ContKey, response: Move) {
+        self.table[prev] = Some(response);
     }
 
     #[inline(always)]
-    pub fn get(&self, prev_piece: Piece, prev_to: Square) -> Option<Move> {
-        self.table[prev_piece.to_index()][prev_to.to_index()]
+    pub fn get(&self, prev: ContKey) -> Option<Move> {
+        self.table[prev]
     }
 }
 
 // Key into the continuation history: identifies the (piece, to) of a previous move.
 // It is piece_index * 64 + to_square.
 pub type ContKey = usize;
+
+// Key used when there is no previous move (root boundary or null move). It selects an
+// extra sub-table that is never written, so readers get zeros without any branch.
+pub const NO_CONT_KEY: ContKey = Piece::NUM_PIECES * 64;
+const CONT_KEYS: usize = NO_CONT_KEY + 1;
 
 // Sub-table addressed by the current move: [piece][to].
 type PieceToHistory = [[i32; 64]; Piece::NUM_PIECES];
@@ -168,7 +173,7 @@ impl Default for ContinuationHistory {
     fn default() -> Self {
         // Allocated through a Vec so the 2.25 MB array is never built on the stack.
         Self {
-            table: vec![[[0; 64]; Piece::NUM_PIECES]; Piece::NUM_PIECES * 64].into_boxed_slice(),
+            table: vec![[[0; 64]; Piece::NUM_PIECES]; CONT_KEYS].into_boxed_slice(),
         }
     }
 }
@@ -192,6 +197,9 @@ impl ContinuationHistory {
 
     #[inline(always)]
     pub fn add_score(&mut self, key: ContKey, piece: Piece, mv: Move, delta: i32) {
+        if key == NO_CONT_KEY {
+            return;
+        }
         let entry: &mut i32 = &mut self.table[key][piece.to_index()][mv.get_dest().to_index()];
         *entry = gravity(*entry, delta);
     }
@@ -344,26 +352,29 @@ impl Default for ContinuationCorrectionHistory {
     fn default() -> Self {
         // Allocated through a Vec so the array is never built on the stack.
         Self {
-            table: vec![[[0; 64]; Piece::NUM_PIECES]; Piece::NUM_PIECES * 64].into_boxed_slice(),
+            table: vec![[[0; 64]; Piece::NUM_PIECES]; CONT_KEYS].into_boxed_slice(),
         }
     }
 }
 
 impl ContinuationCorrectionHistory {
     #[inline(always)]
-    pub fn get(&self, context: ContKey, piece: Piece, to: Square) -> i32 {
+    pub fn get(&self, context: ContKey, last: ContKey) -> i32 {
         unsafe {
             *self
                 .table
                 .get_unchecked(context)
-                .get_unchecked(piece.to_index())
-                .get_unchecked(to.to_index()) as i32
+                .get_unchecked(last / 64)
+                .get_unchecked(last % 64) as i32
         }
     }
 
     #[inline(always)]
-    pub fn update(&mut self, context: ContKey, piece: Piece, to: Square, bonus: i32) {
-        let entry: &mut i16 = &mut self.table[context][piece.to_index()][to.to_index()];
+    pub fn update(&mut self, context: ContKey, last: ContKey, bonus: i32) {
+        if context == NO_CONT_KEY {
+            return;
+        }
+        let entry: &mut i16 = &mut self.table[context][last / 64][last % 64];
         *entry = corr_gravity(*entry as i32, bonus) as i16;
     }
 }
