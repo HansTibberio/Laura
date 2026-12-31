@@ -3,10 +3,10 @@ name = "laura_engine"
 version = "10.0.0"
 edition = "2024"
 authors = ["HansTibberio <hanstiberio@proton.me>"]
-rust-version = "1.90.0"
+rust-version = "1.95.0"
 
 [dependencies]
-laura_core = "0.5.0"
+laura_core = "0.6.0"
 
 [[bin]]
 name = "laura"

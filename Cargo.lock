@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "laura_core"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30abe6bb8a4579b826c1fab4f9aba86fd4c99809c987b9bf41b0ead7275836cb"
+checksum = "e763515d04306282e8cac0b73df210bdc9a9913c1f362150338b441d83ee5d75"
 
 [[package]]
 name = "laura_engine"
