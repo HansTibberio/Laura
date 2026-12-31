@@ -6,6 +6,7 @@ Each release of Laura is tested against the previous one with [fastchess](https:
 
 | Version | Base | Elo STC (10+0.1) | Elo LTC (60+0.6) |
 |:--------|:-----|-------------:|-------------:|
+| [v10.0.0](#laura-v1000) | v9.0.0 | +313.02 ± 38.47 | +318.35 ± 36.93 |
 | [v9.0.0](#laura-v900) | v8.0.0 | +235.31 ± 36.46 | +213.37 ± 33.46 |
 | [v8.0.0](#laura-v800) | v7.0.0 | +182.29 ± 24.54 | +166.53 ± 23.71 |
 | [v7.0.0](#laura-v700) | v6.0.0 | +149.12 ± 24.11 | +162.99 ± 21.85 |
@@ -14,6 +15,31 @@ Each release of Laura is tested against the previous one with [fastchess](https:
 | [v4.0.0](#laura-v400) | v3.0.0 | +226.64 ± 35.05 | +239.40 ± 35.25 |
 | [v3.0.0](#laura-v300) | v2.0.0 | +166.95 ± 25.11 | +189.75 ± 24.35 |
 | [v2.0.0](#laura-v200) | v1.1.0 | +150.56 ± 25.07 | +137.97 ± 25.99 |
+
+## Laura v10.0.0
+
+**Base**: Laura v9.0.0  
+**New**: Laura v10.0.0
+
+### STC (10+0.1, 1t, 16MB, UHO_Lichess_4852_v1.epd):
+
+```
+Elo: 313.02 +/- 38.47, nElo: 492.44 +/- 36.61
+LOS: 100.00 %, DrawRatio: 11.56 %, PairsRatio: 152.00
+Games: 346, Wins: 262, Losses: 14, Draws: 70, Points: 297.0 (85.84 %)
+Ptnml(0-2): [0, 1, 20, 55, 97], WL/DD Ratio: 1.86
+LLR: 2.95 (100.1%) (-2.94, 2.94) [0.00, 5.00]
+```
+
+### LTC (60+0.6, 1t, 128MB, UHO_Lichess_4852_v1.epd):
+
+```
+Elo: 318.35 +/- 36.93, nElo: 527.93 +/- 36.50
+LOS: 100.00 %, DrawRatio: 6.90 %, PairsRatio: 161.00
+Games: 348, Wins: 258, Losses: 6, Draws: 84, Points: 300.0 (86.21 %)
+Ptnml(0-2): [1, 0, 12, 68, 93], WL/DD Ratio: 0.50
+LLR: 2.96 (100.4%) (-2.94, 2.94) [0.00, 5.00]
+```
 
 ## Laura v9.0.0
 
