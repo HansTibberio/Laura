@@ -52,6 +52,8 @@ cargo build --release --features bmi2
 
 You can also download a precompiled binary from the [Releases][release-link] section. Just choose the version that matches your system and run the binary directly.
 
+For **Android**, use the `android-arm64-v8a` binary (64-bit devices only). It is a UCI engine, not an app, so you need a chess GUI that supports external engines. In DroidFish, for example, copy the binary to the `DroidFish/uci` folder and select it from the app.
+
 ## Features
 
 ### Board Representation & Move Generation

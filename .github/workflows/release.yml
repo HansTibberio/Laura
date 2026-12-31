@@ -103,10 +103,50 @@ jobs:
             name: laura-${{ env.version }}-windows-${{ matrix.bin_initials }}
             path: .\laura-${{ env.version }}-windows-${{ matrix.bin_initials }}.exe
 
-            
+  build-android:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - bin_initials: "arm64-v8a"
+            target: "aarch64-linux-android"
+            clang: "aarch64-linux-android21-clang"
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup update stable
+          rustup target add ${{ matrix.target }}
+
+      - name: Set Version
+        run: |
+          echo "Application version: ${{ github.event.inputs.version }}"
+          echo "version=${{ github.event.inputs.version }}" >> $GITHUB_ENV
+        shell: bash
+
+      # The Android NDK is preinstalled on the GitHub runners.
+      # 16 KiB alignment is required by newer Android devices.
+      - name: Build Binaries
+        env:
+          RUSTFLAGS: "-Clink-arg=-Wl,-z,max-page-size=16384"
+        run: |
+          linker="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.clang }}"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$linker"
+          cargo build --release --bin laura --target ${{ matrix.target }}
+          mv target/${{ matrix.target }}/release/laura laura-${{ env.version }}-android-${{ matrix.bin_initials }}
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+            name: laura-${{ env.version }}-android-${{ matrix.bin_initials }}
+            path: ./laura-${{ env.version }}-android-${{ matrix.bin_initials }}
+
   release:
       if: github.repository == 'HansTibberio/Laura'
-      needs: [build-ubuntu, build-windows]
+      needs: [build-ubuntu, build-windows, build-android]
       name: Publish Release
       runs-on: ubuntu-latest
       steps:
@@ -125,6 +165,6 @@ jobs:
           uses: softprops/action-gh-release@v2
           with:
             files: binaries/*
-            tag_name: ${{ env.version }}
+            tag_name: ${{ github.event.inputs.version }}
             token: ${{ secrets.GITHUB_TOKEN }}
             draft: true
