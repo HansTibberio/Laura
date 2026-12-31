@@ -21,15 +21,12 @@
 
 //! Position management.
 
-use crate::{eval, tables::CorrKeys, thread::Thread};
+use crate::{config::MAX_PLY, eval, tables::CorrKeys, thread::Thread};
 use laura_core::{
     AllMoves, BitBoard, Board, Color, Move, Piece, PieceType, enumerate_legal_moves,
     get_bishop_attacks, get_king_attacks, get_knight_attacks, get_rook_attacks,
 };
-use std::{
-    mem::replace,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 fn perft<const DIV: bool>(board: &Board, depth: u8) -> u64 {
     let start: Instant = Instant::now();
@@ -78,79 +75,106 @@ fn hash_bitboards(bitboards: &[u64]) -> u64 {
     )
 }
 
-#[derive(Default, Debug, Clone)]
+// Copy-make stack. The last board is the current position (the stack is never empty),
+// so making a move is a single push and undoing it only shortens the stack.
+// The keys are kept apart: repetition detection walks 8-byte keys instead of whole boards.
+#[derive(Debug, Clone)]
 pub struct Position {
-    board: Board,
-    game: Vec<Board>,
+    boards: Vec<Board>,
+    keys: Vec<u64>,
+}
+
+impl Default for Position {
+    fn default() -> Self {
+        let board: Board = Board::default();
+        Self {
+            boards: vec![board],
+            keys: vec![board.zobrist.0],
+        }
+    }
 }
 
 impl Position {
     #[inline(always)]
-    pub fn board(&self) -> Board {
-        self.board
+    pub fn board(&self) -> &Board {
+        debug_assert!(!self.boards.is_empty());
+        // SAFETY: the stack always holds at least the current position.
+        unsafe { self.boards.last().unwrap_unchecked() }
     }
 
     #[inline(always)]
     pub fn key(&self) -> u64 {
-        self.board.zobrist.0
+        self.board().zobrist.0
     }
 
-    #[inline(always)]
+    // Replaces the current position, keeping the game history.
     pub fn set_board(&mut self, board: Board) {
-        self.board = board
+        self.boards.pop();
+        self.keys.pop();
+        self.push_board(board);
+    }
+
+    // Replaces the game history (the positions before the current one).
+    pub fn set_game(&mut self, history: Vec<Board>) {
+        let board: Board = *self.board();
+        self.boards = history;
+        // Room for a whole search line, so the stack does not grow during the search.
+        self.boards.reserve(MAX_PLY + 1);
+        self.keys = Vec::with_capacity(self.boards.capacity());
+        self.keys.extend(self.boards.iter().map(|b| b.zobrist.0));
+        self.push_board(board);
     }
 
     #[inline(always)]
-    pub fn set_game(&mut self, history: Vec<Board>) {
-        self.game = history;
+    fn push_board(&mut self, board: Board) {
+        self.keys.push(board.zobrist.0);
+        self.boards.push(board);
     }
 
     pub fn perft(&self, depth: u8) -> u64 {
-        let total_nodes: u64 = perft::<false>(&self.board, depth);
+        let total_nodes: u64 = perft::<false>(self.board(), depth);
         total_nodes
     }
 
     pub fn divided_perft(&self, depth: u8) -> u64 {
-        let total_nodes: u64 = perft::<true>(&self.board, depth);
+        let total_nodes: u64 = perft::<true>(self.board(), depth);
         total_nodes
     }
 
     #[inline(always)]
     pub fn push_move(&mut self, mv: Move, thread: &mut Thread) {
-        let new: Board = self.board.make_move(mv);
-        let old: Board = replace(&mut self.board, new);
-        let piece: Piece = unsafe { old.piece_on(mv.get_src()).unwrap_unchecked() };
-        self.game.push(old);
+        let board: &Board = self.board();
+        let piece: Piece = unsafe { board.piece_on(mv.get_src()).unwrap_unchecked() };
+        self.push_board(board.make_move(mv));
 
         thread.push_move(piece, mv)
     }
 
     #[inline(always)]
     pub fn push_null(&mut self, thread: &mut Thread) {
-        let new: Board = self.board.null_move();
-        let old: Board = replace(&mut self.board, new);
-        self.game.push(old);
+        self.push_board(self.board().null_move());
 
         thread.push_null()
     }
 
     #[inline(always)]
     pub fn pop_move(&mut self, thread: &mut Thread) {
-        let old: Board = self.game.pop().unwrap();
-        self.board = old;
+        debug_assert!(self.boards.len() > 1);
+        self.boards.pop();
+        self.keys.pop();
 
         thread.pop_move();
     }
 
     #[inline(always)]
     pub fn evaluate(&self, thread: &mut Thread) -> i32 {
-        eval::evaluate(&self.board, self.pawn_key(), &mut thread.pawn_table)
+        eval::evaluate(self.board(), self.pawn_key(), &mut thread.pawn_table)
     }
 
     // Pawn structure key (both colors), shared by the pawn correction and pawn histories.
     #[inline(always)]
     pub fn pawn_key(&self) -> u64 {
-        let board: &Board = &self.board;
+        let board: &Board = self.board();
         let pawns: u64 = board.pieces_bitboard[PieceType::PAWN].0;
         hash_bitboards(&[
             pawns & board.sides_bitboard[Color::White as usize].0,
@@ -161,7 +185,7 @@ impl Position {
     // Squares attacked by the side not to move, used to index the butterfly history.
     #[inline(always)]
     pub fn threats(&self) -> BitBoard {
-        let board: &Board = &self.board;
+        let board: &Board = self.board();
         let them: Color = !board.side();
         let occupied: BitBoard = board.combined_bitboard();
         let pawns: BitBoard = board.enemy_pawns();
@@ -185,7 +209,7 @@ impl Position {
     // Keys of the position components indexed by the correction histories.
     #[inline(always)]
     pub fn corr_keys(&self) -> CorrKeys {
-        let board: &Board = &self.board;
+        let board: &Board = self.board();
         let white: u64 = board.sides_bitboard[Color::White as usize].0;
         let black: u64 = board.sides_bitboard[Color::Black as usize].0;
         let knights: u64 = board.pieces_bitboard[PieceType::KNIGHT].0;
@@ -219,58 +243,53 @@ impl Position {
 
     #[inline(always)]
     pub fn ply(&self) -> usize {
-        self.game.len()
+        self.boards.len() - 1
     }
 
     #[inline(always)]
     pub fn in_check(&self) -> bool {
-        self.board.checkers.count_bits() != 0
+        self.board().checkers.count_bits() != 0
     }
 
     #[inline(always)]
     pub fn white(&self) -> bool {
-        self.board.side == Color::White
+        self.board().side == Color::White
     }
 
     #[inline(always)]
     pub fn possible_zugzwang(&self) -> bool {
-        (self.board.allied_presence() ^ self.board.allied_king() ^ self.board.allied_pawns())
+        (self.board().allied_presence() ^ self.board().allied_king() ^ self.board().allied_pawns())
             .is_empty()
     }
 
     #[inline(always)]
     pub fn is_draw(&self) -> bool {
         // Fifty-move rule
-        if self.board.fifty_move >= 100 {
+        if self.board().fifty_move >= 100 {
             return true;
         }
 
         // Threefold repetition
         let key: u64 = self.key();
-        let max_back: usize = self.board.fifty_move as usize;
-        if self
-            .game
-            .iter()
-            .rev()
-            .take(max_back)
-            .skip(1)
-            .step_by(2)
-            .any(|board| board.zobrist.0 == key)
-        {
-            return true;
+        let last: usize = self.keys.len() - 1;
+        let max_back: usize = (self.board().fifty_move as usize).min(last);
+        // The same position cannot come back in fewer than four plies.
+        let mut back: usize = 4;
+        while back <= max_back {
+            // SAFETY: back <= last.
+            if unsafe { *self.keys.get_unchecked(last - back) } == key {
+                return true;
+            }
+            back += 2;
         }
 
         // Insufficient material
-        if self.is_insufficient_material() {
-            return true;
-        }
-
-        false
+        self.is_insufficient_material()
     }
 
     #[inline(always)]
     fn is_insufficient_material(&self) -> bool {
-        let board: &Board = &self.board;
+        let board: &Board = self.board();
         let pawns: BitBoard = board.pawns();
         let rooks: BitBoard = board.rooks();
         let queens: BitBoard = board.queens();

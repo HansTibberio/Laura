@@ -40,7 +40,7 @@ use crate::{
     transposition::{BoundType, EntryHit, TranspositionTable},
     wdl::{to_cp, wdl, wdl_material},
 };
-use laura_core::{BitBoard, Board, Move, MoveType, Piece, PieceType};
+use laura_core::{BitBoard, Board, Color, Move, MoveType, Piece, PieceType};
 use std::fmt;
 
 pub type Score = i32;
@@ -141,7 +141,7 @@ impl Position {
             .unwrap_or(MAX_PLY);
 
         // Root material, input of the WDL model used for the UCI output.
-        let material: i32 = wdl_material(&self.board());
+        let material: i32 = wdl_material(self.board());
 
         // Best move stability tracking (time management, main thread only)
         let mut prev_best: Option<Move> = None;
@@ -367,7 +367,7 @@ impl Position {
             }
 
             // Only verified when the move is actually going to be used
-            if entry.is_legal(&self.board()) {
+            if entry.is_legal(self.board()) {
                 tt_move = Some(entry.mv);
             }
         }
@@ -494,20 +494,21 @@ impl Position {
         // 8. Main Alpha-Beta Loop
         // Iterates over ordered legal moves, searches each candidate and updates
         // the best score and alpha until a beta cutoff or move exhaustion.
-        while let Some(mv) = picker.next(&self.board(), thread) {
+        while let Some(mv) = picker.next(self.board(), thread) {
             if excluded == Some(mv) {
                 continue;
             }
 
             move_count += 1;
             let mut score: Score;
-            let board: Board = self.board();
+            let board: &Board = self.board();
+            let side: Color = board.side();
 
             let is_quiet: bool = !mv.is_capture() && !mv.is_promotion();
             let is_tactical: bool = !is_quiet && !mv.is_underpromotion();
-            let piece: Piece = moving_piece(&board, mv);
+            let piece: Piece = moving_piece(board, mv);
             let quiet_score: i32 = if is_quiet {
-                thread.quiet_score(board.side(), piece, mv, &cont_keys, threats)
+                thread.quiet_score(side, piece, mv, &cont_keys, threats)
             } else {
                 0
             };
@@ -515,7 +516,7 @@ impl Position {
                 mv,
                 piece,
                 captured: if is_tactical {
-                    captured_type(&board, mv)
+                    captured_type(board, mv)
                 } else {
                     PieceType::King
                 },
@@ -561,8 +562,7 @@ impl Position {
                 } else {
                     -20 * (depth * depth) as i32
                 };
-                if best_score > -MAX_MATE && depth <= 9 && !SEE::see(&self.board(), mv, see_margin)
-                {
+                if best_score > -MAX_MATE && depth <= 9 && !SEE::see(self.board(), mv, see_margin) {
                     continue;
                 }
             }
@@ -745,7 +745,7 @@ impl Position {
                     // Underpromotions are left out of every history table.
                     if is_quiet || is_tactical {
                         thread.update_histories(
-                            board.side(),
+                            side,
                             tried,
                             is_quiet,
                             quiets_tried.as_slice(),
@@ -877,7 +877,7 @@ impl Position {
             // Outside of check, quiescence only searches tactical moves:
             // a quiet TT move coming from the main search must not be played here.
             if (in_check || entry.mv.is_capture() || entry.mv.is_promotion())
-                && entry.is_legal(&self.board())
+                && entry.is_legal(self.board())
             {
                 tt_move = Some(entry.mv);
             }
@@ -932,7 +932,7 @@ impl Position {
         let mut move_count: usize = 0;
 
         // Main Quiescence Loop
-        while let Some(mv) = picker.next(&self.board(), thread) {
+        while let Some(mv) = picker.next(self.board(), thread) {
             move_count += 1;
 
             if !in_check && mv.is_capture() && !mv.is_promotion() {
@@ -953,7 +953,7 @@ impl Position {
                 }
 
                 // Quiescence SEE Pruning
-                if move_count > 1 && !SEE::see(&self.board(), mv, 0) {
+                if move_count > 1 && !SEE::see(self.board(), mv, 0) {
                     continue;
                 }
             }

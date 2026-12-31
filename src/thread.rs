@@ -514,7 +514,7 @@ impl ThreadPool {
         self.stop.store(false, Ordering::SeqCst);
         self.nodes.store(0, Ordering::SeqCst);
 
-        let moves: MoveList = legal_moves!(&position.board());
+        let moves: MoveList = legal_moves!(position.board());
         if moves.is_empty() {
             let show_wdl: bool = self.options.show_wdl;
             if position.in_check() {
