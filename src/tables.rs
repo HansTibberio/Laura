@@ -60,10 +60,10 @@ impl KillerMoves {
 // Butterfly history indexed by threats: [side_to_move][from attacked][to attacked][from][to].
 // The two bits tell whether the origin and the destination are attacked by the opponent,
 // so escapes, safe moves and moves that offer the piece keep separate statistics.
-// 2 * 2 * 2 * 64 * 64 * 4 bytes = 128 KB per thread.
+// 2 * 2 * 2 * 64 * 64 * 2 bytes = 64 KB per thread.
 #[derive(Debug, Copy, Clone)]
 pub struct HistoryTable {
-    table: [[[[[i32; 64]; 64]; 2]; 2]; 2],
+    table: [[[[[i16; 64]; 64]; 2]; 2]; 2],
 }
 
 impl Default for HistoryTable {
@@ -105,7 +105,7 @@ impl HistoryTable {
         let from_attacked: usize = threats.get_square(mv.get_src()) as usize;
         let to_attacked: usize = threats.get_square(mv.get_dest()) as usize;
 
-        self.table[color as usize][from_attacked][to_attacked][from][to]
+        self.table[color as usize][from_attacked][to_attacked][from][to] as i32
     }
 
     // Adds a score (bonus or penalties) to a move
@@ -116,8 +116,8 @@ impl HistoryTable {
         let from_attacked: usize = threats.get_square(mv.get_src()) as usize;
         let to_attacked: usize = threats.get_square(mv.get_dest()) as usize;
 
-        let entry: &mut i32 = &mut self.table[color as usize][from_attacked][to_attacked][from][to];
-        *entry = gravity(*entry, delta);
+        let entry: &mut i16 = &mut self.table[color as usize][from_attacked][to_attacked][from][to];
+        *entry = gravity(*entry as i32, delta) as i16;
     }
 }
 
@@ -159,11 +159,11 @@ pub const NO_CONT_KEY: ContKey = Piece::NUM_PIECES * 64;
 const CONT_KEYS: usize = NO_CONT_KEY + 1;
 
 // Sub-table addressed by the current move: [piece][to].
-type PieceToHistory = [[i32; 64]; Piece::NUM_PIECES];
+type PieceToHistory = [[i16; 64]; Piece::NUM_PIECES];
 
 // Continuation History
 // [prev_piece][prev_to][curr_piece][curr_to], flattened on the first two indices.
-// Pieces carry color: 12 * 64 * 12 * 64 * 4 bytes = 2.25 MB per thread.
+// Pieces carry color: 12 * 64 * 12 * 64 * 2 bytes = 1.13 MB per thread.
 #[derive(Debug)]
 pub struct ContinuationHistory {
     table: Box<[PieceToHistory]>,
@@ -171,7 +171,7 @@ pub struct ContinuationHistory {
 
 impl Default for ContinuationHistory {
     fn default() -> Self {
-        // Allocated through a Vec so the 2.25 MB array is never built on the stack.
+        // Allocated through a Vec so the 1.13 MB array is never built on the stack.
         Self {
             table: vec![[[0; 64]; Piece::NUM_PIECES]; CONT_KEYS].into_boxed_slice(),
         }
@@ -191,7 +191,7 @@ impl ContinuationHistory {
                 .table
                 .get_unchecked(key)
                 .get_unchecked(piece.to_index())
-                .get_unchecked(mv.get_dest().to_index())
+                .get_unchecked(mv.get_dest().to_index()) as i32
         }
     }
 
@@ -200,8 +200,8 @@ impl ContinuationHistory {
         if key == NO_CONT_KEY {
             return;
         }
-        let entry: &mut i32 = &mut self.table[key][piece.to_index()][mv.get_dest().to_index()];
-        *entry = gravity(*entry, delta);
+        let entry: &mut i16 = &mut self.table[key][piece.to_index()][mv.get_dest().to_index()];
+        *entry = gravity(*entry as i32, delta) as i16;
     }
 }
 
