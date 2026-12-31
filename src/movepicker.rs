@@ -37,10 +37,11 @@ use crate::config::{MVV_WEIGHT, QUIET_CHECK_BONUS};
 use crate::see::SEE;
 use crate::thread::{ContKeys, Thread};
 use laura_core::{
-    BitBoard, Board, Color, Move, MoveList, MoveType, Piece, PieceType, Square, get_between,
-    get_bishop_attacks, get_bishop_rays, get_knight_attacks, get_pawn_attacks, get_rook_attacks,
-    get_rook_rays, quiet_moves, tactical_moves,
+    BitBoard, Board, Color, Move, MoveFilter, MoveType, Piece, PieceType, QuietMoves, Square,
+    TacticalMoves, enumerate_legal_moves, get_between, get_bishop_attacks, get_bishop_rays,
+    get_knight_attacks, get_pawn_attacks, get_rook_attacks, get_rook_rays,
 };
+use std::{mem::MaybeUninit, slice};
 
 const MAX_MOVES: usize = 256;
 
@@ -68,8 +69,10 @@ pub struct MovePicker {
     pawn_key: u64,
     threats: BitBoard,
 
-    moves: [Move; MAX_MOVES],
-    scores: [i32; MAX_MOVES],
+    // Both arrays are initialized only up to quiet_end. A picker is built at every
+    // node, so clearing the 1.5 KB they take would cost more than most of its stages.
+    moves: [MaybeUninit<Move>; MAX_MOVES],
+    scores: [MaybeUninit<i32>; MAX_MOVES],
 
     cur: usize,
     cap_end: usize,
@@ -263,8 +266,8 @@ impl MovePicker {
             cont_keys,
             pawn_key,
             threats,
-            moves: [Move::null(); MAX_MOVES],
-            scores: [0; MAX_MOVES],
+            moves: [const { MaybeUninit::uninit() }; MAX_MOVES],
+            scores: [const { MaybeUninit::uninit() }; MAX_MOVES],
             cur: 0,
             cap_end: 0,
             bad_end: 0,
@@ -305,7 +308,7 @@ impl MovePicker {
 
                         // Losing captures are deferred until after the quiets.
                         if !SEE::see(board, mv, 0) {
-                            self.moves[self.bad_end] = mv;
+                            self.moves[self.bad_end].write(mv);
                             self.bad_end += 1;
                             continue;
                         }
@@ -372,7 +375,7 @@ impl MovePicker {
 
                 Stage::BadCaptures => {
                     if self.cur < self.bad_end {
-                        let mv: Move = self.moves[self.cur];
+                        let mv: Move = self.move_at(self.cur);
                         self.cur += 1;
                         return Some(mv);
                     }
@@ -385,12 +388,11 @@ impl MovePicker {
     }
 
     // Captures and queen promotions, scored by MVV + capture history.
-    #[allow(semicolon_in_expressions_from_non_local_macros)]
     fn generate_captures(&mut self, board: &Board, thread: &Thread) {
-        let captures: MoveList = tactical_moves!(board);
-        let mut len: usize = 0;
+        let len: usize = self.generate::<TacticalMoves>(board, 0);
 
-        for &mv in captures.iter() {
+        for i in 0..len {
+            let mv: Move = self.move_at(i);
             let piece: Piece = moving_piece(board, mv);
             let captured: PieceType = captured_type(board, mv);
 
@@ -403,10 +405,8 @@ impl MovePicker {
                 victim += SEE::piece_value(PieceType::Queen) - SEE::piece_value(PieceType::Pawn);
             }
 
-            self.moves[len] = mv;
-            self.scores[len] =
-                MVV_WEIGHT * victim + thread.capture_history.get_score(piece, mv, captured);
-            len += 1;
+            self.scores[i]
+                .write(MVV_WEIGHT * victim + thread.capture_history.get_score(piece, mv, captured));
         }
 
         self.cap_end = len;
@@ -416,44 +416,76 @@ impl MovePicker {
     // Quiet moves (incl. double pushes, castling and underpromotions),
     // scored by butterfly + continuation history (quiet_score), pawn history and
     // the safe check bonus. Pawn history and checks only affect ordering, not HLP or LMR.
-    #[allow(semicolon_in_expressions_from_non_local_macros)]
     fn generate_quiets(&mut self, board: &Board, thread: &Thread) {
-        let quiets: MoveList = quiet_moves!(board);
         let side: Color = board.side();
         let checks: Checks = Checks::new(board, board.combined_bitboard());
-        let mut len: usize = self.cap_end;
+        let len: usize = self.generate::<QuietMoves>(board, self.cap_end);
 
-        for &mv in quiets.iter() {
+        for i in self.cap_end..len {
+            let mv: Move = self.move_at(i);
             let piece: Piece = moving_piece(board, mv);
-            self.moves[len] = mv;
-            self.scores[len] = thread.quiet_score(side, piece, mv, &self.cont_keys, self.threats)
-                + thread.pawn_history.get_score(self.pawn_key, piece, mv)
-                + checks.bonus(board, mv, piece.piece_type());
-            len += 1;
+            self.scores[i].write(
+                thread.quiet_score(side, piece, mv, &self.cont_keys, self.threats)
+                    + thread.pawn_history.get_score(self.pawn_key, piece, mv)
+                    + checks.bonus(board, mv, piece.piece_type()),
+            );
         }
 
         self.quiet_end = len;
     }
 
+    // Writes the generated moves straight into the buffer from start; returns the new end.
+    #[inline(always)]
+    fn generate<M: MoveFilter>(&mut self, board: &Board, start: usize) -> usize {
+        let mut len: usize = start;
+        enumerate_legal_moves::<M, _>(board, |mv| {
+            self.moves[len].write(mv);
+            len += 1;
+            true
+        });
+        len
+    }
+
+    #[inline(always)]
+    fn move_at(&self, index: usize) -> Move {
+        // SAFETY: only called on indices already written by a generator.
+        unsafe { self.moves[index].assume_init() }
+    }
+
     // Selection sort step: brings the best move of [start, end) to start.
     #[inline(always)]
     fn select_best(&mut self, start: usize, end: usize) -> Move {
-        let mut best: usize = start;
-        for i in (start + 1)..end {
-            if self.scores[i] > self.scores[best] {
+        // SAFETY: the generators wrote every score in [start, end).
+        let scores: &[i32] = unsafe {
+            slice::from_raw_parts(self.scores[start..end].as_ptr().cast::<i32>(), end - start)
+        };
+        let mut best: usize = 0;
+        let mut best_score: i32 = scores[0];
+        for (i, &score) in scores.iter().enumerate().skip(1) {
+            if score > best_score {
                 best = i;
+                best_score = score;
             }
         }
-        self.moves.swap(start, best);
-        self.scores.swap(start, best);
-        self.moves[start]
+        self.moves.swap(start, start + best);
+        self.scores.swap(start, start + best);
+        self.move_at(start)
+    }
+
+    #[inline(always)]
+    fn quiets(&self) -> &[Move] {
+        // SAFETY: generate_quiets wrote every move in [cap_end, quiet_end).
+        unsafe {
+            let quiets: &[MaybeUninit<Move>] = &self.moves[self.cap_end..self.quiet_end];
+            slice::from_raw_parts(quiets.as_ptr().cast::<Move>(), quiets.len())
+        }
     }
 
     // A killer/countermove is only played if the generator produced it in
     // this position.
     #[inline(always)]
     fn is_generated_quiet(&self, mv: Move) -> bool {
-        !mv.is_null() && self.moves[self.cap_end..self.quiet_end].contains(&mv)
+        !mv.is_null() && self.quiets().contains(&mv)
     }
 
     #[inline(always)]

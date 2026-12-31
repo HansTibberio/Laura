@@ -45,6 +45,8 @@ use laura_core::{BitBoard, Color, Move, MoveList, Piece, PieceType, Square, lega
 use std::{
     collections::HashMap,
     iter::once,
+    mem::MaybeUninit,
+    slice,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -105,7 +107,8 @@ pub struct TriedMove {
 
 // Fixed-size list of tried moves (no heap allocation per node).
 pub struct TriedMoves<const N: usize> {
-    moves: [TriedMove; N],
+    // Only moves[..len] is initialized.
+    moves: [MaybeUninit<TriedMove>; N],
     len: usize,
 }
 
@@ -113,11 +116,7 @@ impl<const N: usize> TriedMoves<N> {
     #[inline(always)]
     pub fn new() -> Self {
         Self {
-            moves: [TriedMove {
-                mv: Move::null(),
-                piece: Piece::WP,
-                captured: PieceType::King,
-            }; N],
+            moves: [const { MaybeUninit::uninit() }; N],
             len: 0,
         }
     }
@@ -126,14 +125,15 @@ impl<const N: usize> TriedMoves<N> {
     #[inline(always)]
     pub fn push(&mut self, tried: TriedMove) {
         if self.len < N {
-            self.moves[self.len] = tried;
+            self.moves[self.len].write(tried);
             self.len += 1;
         }
     }
 
     #[inline(always)]
     pub fn as_slice(&self) -> &[TriedMove] {
-        &self.moves[..self.len]
+        // SAFETY: the first len moves are always initialized.
+        unsafe { slice::from_raw_parts(self.moves.as_ptr().cast::<TriedMove>(), self.len) }
     }
 }
 

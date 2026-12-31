@@ -41,7 +41,7 @@ use crate::{
     wdl::{to_cp, wdl, wdl_material},
 };
 use laura_core::{BitBoard, Board, Color, Move, MoveType, Piece, PieceType};
-use std::fmt;
+use std::{fmt, mem::MaybeUninit, slice};
 
 pub type Score = i32;
 pub type Evaluation = i32;
@@ -69,8 +69,10 @@ impl ThreadType for BenchThread {
 
 #[derive(Debug, Clone, Copy)]
 pub struct PrincipalVariation {
-    pub moves: [Move; MAX_PLY],
-    pub len: usize,
+    // Only moves[..len] is initialized: one of these lives in every node, so the
+    // array must not be written until there is a line to store.
+    moves: [MaybeUninit<Move>; MAX_PLY],
+    len: usize,
 }
 
 impl fmt::Display for PrincipalVariation {
@@ -87,9 +89,10 @@ impl fmt::Display for PrincipalVariation {
 }
 
 impl Default for PrincipalVariation {
+    #[inline(always)]
     fn default() -> Self {
         Self {
-            moves: [Move::null(); MAX_PLY],
+            moves: [const { MaybeUninit::uninit() }; MAX_PLY],
             len: 0,
         }
     }
@@ -99,14 +102,15 @@ impl PrincipalVariation {
     #[inline(always)]
     pub fn push(&mut self, mv: Move) {
         if self.len < MAX_PLY {
-            self.moves[self.len] = mv;
+            self.moves[self.len].write(mv);
             self.len += 1;
         }
     }
 
     #[inline(always)]
     pub fn as_slice(&self) -> &[Move] {
-        &self.moves[..self.len]
+        // SAFETY: the first len moves are always initialized.
+        unsafe { slice::from_raw_parts(self.moves.as_ptr().cast::<Move>(), self.len) }
     }
 
     #[inline(always)]
@@ -121,10 +125,10 @@ impl PrincipalVariation {
 
     #[inline(always)]
     pub fn push_line(&mut self, mv: Move, old: &PrincipalVariation) {
-        self.clear();
-        self.push(mv);
-        self.len = old.len + 1;
-        self.moves[1..=old.len].copy_from_slice(old.as_slice());
+        let len: usize = old.len.min(MAX_PLY - 1);
+        self.moves[0].write(mv);
+        self.moves[1..=len].copy_from_slice(&old.moves[..len]);
+        self.len = len + 1;
     }
 }
 
@@ -884,14 +888,6 @@ impl Position {
         }
 
         let alpha_orig: i32 = alpha;
-        // Quiet moves (and so the pawn key and threats) are only needed for check evasions.
-        let (pawn_key, threats): (u64, BitBoard) = if in_check {
-            (self.pawn_key(), self.threats())
-        } else {
-            (0, BitBoard::EMPTY)
-        };
-        let mut picker: MovePicker =
-            MovePicker::new_qsearch(tt_move, thread.cont_keys(), pawn_key, threats);
         let stand_pat: Evaluation;
 
         let raw_eval: Evaluation;
@@ -924,8 +920,18 @@ impl Position {
             if stand_pat > alpha {
                 alpha = stand_pat;
             }
-            picker.skip_quiets = true;
         }
+
+        // Built after the stand pat cutoff, where most quiescence nodes end.
+        // Quiet moves (and so the pawn key and threats) are only needed for check evasions.
+        let (pawn_key, threats): (u64, BitBoard) = if in_check {
+            (self.pawn_key(), self.threats())
+        } else {
+            (0, BitBoard::EMPTY)
+        };
+        let mut picker: MovePicker =
+            MovePicker::new_qsearch(tt_move, thread.cont_keys(), pawn_key, threats);
+        picker.skip_quiets = !in_check;
 
         let mut best_score: Score = stand_pat;
         let mut best_move: Move = Move::default();
