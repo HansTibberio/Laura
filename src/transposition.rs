@@ -22,9 +22,11 @@
 //! Lockless Transposition Table.
 
 use std::{
-    alloc::{Layout, alloc_zeroed},
+    alloc::{Layout, alloc, dealloc, handle_alloc_error},
     mem::MaybeUninit,
-    ptr,
+    ops::Deref,
+    ptr::{self, NonNull},
+    slice,
     sync::atomic::{AtomicU8, AtomicU16, AtomicU64, Ordering},
     thread,
 };
@@ -215,33 +217,100 @@ impl Cell {
     }
 }
 
+// Huge page size on x86-64. Aligning the table to it lets the kernel map it with 2 MB
+// pages, which removes most of the TLB misses of the random probes.
+const HUGE_PAGE: usize = 2 * MEGABYTE;
+
+#[cfg(target_os = "linux")]
+fn advise_huge_pages(ptr: *mut u8, size: usize) {
+    unsafe extern "C" {
+        fn madvise(addr: *mut core::ffi::c_void, length: usize, advice: i32) -> i32;
+    }
+    const MADV_HUGEPAGE: i32 = 14;
+    // Only a hint: if it fails, the table keeps using normal pages.
+    unsafe { madvise(ptr.cast(), size, MADV_HUGEPAGE) };
+}
+
+#[cfg(not(target_os = "linux"))]
+fn advise_huge_pages(_ptr: *mut u8, _size: usize) {}
+
+// Zeroed, huge page aligned array of cells.
+#[derive(Debug)]
+struct Cells {
+    ptr: NonNull<Cell>,
+    len: usize,
+}
+
+// SAFETY: Cells owns its allocation, and Cell is only made of atomics.
+unsafe impl Send for Cells {}
+unsafe impl Sync for Cells {}
+
+impl Cells {
+    fn layout(len: usize) -> Layout {
+        Layout::array::<Cell>(len)
+            .and_then(|layout| layout.align_to(HUGE_PAGE))
+            .expect("Invalid layout")
+    }
+
+    fn new(len: usize) -> Self {
+        let layout: Layout = Self::layout(len);
+        if layout.size() == 0 {
+            return Self::default();
+        }
+        // Allocated without touching it, so the hint arrives before the first page fault.
+        let raw: *mut u8 = unsafe { alloc(layout) };
+        let Some(ptr) = NonNull::new(raw.cast::<Cell>()) else {
+            handle_alloc_error(layout);
+        };
+        advise_huge_pages(raw, layout.size());
+        unsafe { ptr::write_bytes(raw, 0, layout.size()) };
+        Self { ptr, len }
+    }
+}
+
+impl Default for Cells {
+    fn default() -> Self {
+        Self {
+            ptr: NonNull::dangling(),
+            len: 0,
+        }
+    }
+}
+
+impl Drop for Cells {
+    fn drop(&mut self) {
+        if self.len > 0 {
+            unsafe { dealloc(self.ptr.as_ptr().cast(), Self::layout(self.len)) };
+        }
+    }
+}
+
+impl Deref for Cells {
+    type Target = [Cell];
+
+    #[inline(always)]
+    fn deref(&self) -> &[Cell] {
+        unsafe { slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct TranspositionTable {
-    entries: Vec<Cell>,
+    entries: Cells,
     age: AtomicU8,
 }
 
 impl TranspositionTable {
     pub fn resize(&mut self, megabytes: usize) {
         let len: usize = megabytes * MEGABYTE / size_of::<Cell>();
-        let layout: Layout = Layout::array::<Cell>(len).expect("Invalid layout");
-
-        // Allocate zeroed memory manually
-        let raw_ptr: *mut Cell = unsafe { alloc_zeroed(layout) as *mut Cell };
-
-        if raw_ptr.is_null() {
-            panic!("Failed to allocate memory");
-        }
-
-        // SAFETY: We allocated len * size_of::<Cell>() bytes, zeroed
-        let final_vec: Vec<Cell> = unsafe { Vec::from_raw_parts(raw_ptr, len, len) };
-
-        self.entries = final_vec;
+        // The old table is freed first: both may not fit in memory at the same time.
+        self.entries = Cells::default();
+        self.entries = Cells::new(len);
     }
 
     pub fn clear(&mut self, threads: usize) {
         let len: usize = self.entries.len();
-        let ptr: *mut MaybeUninit<u8> = self.entries.as_mut_ptr() as *mut MaybeUninit<u8>;
+        let ptr: *mut MaybeUninit<u8> = self.entries.ptr.as_ptr() as *mut MaybeUninit<u8>;
 
         self.parallel_clear(ptr, threads, len);
         self.age.store(0, Ordering::Relaxed);
@@ -514,7 +583,7 @@ mod test {
     #[test]
     fn test_resize() {
         let mut tt: TranspositionTable = TranspositionTable {
-            entries: Vec::new(),
+            entries: super::Cells::default(),
             age: AtomicU8::new(0),
         };
 
