@@ -632,8 +632,8 @@ impl Position {
             thread.stack[thread.ply].double_exts = double_exts + (extension == 2) as u8;
 
             let nodes_before: u64 = thread.nodes;
+            ttable.prefetch(self.key_after(mv));
             self.push_move(mv, thread);
-            ttable.prefetch(self.key());
 
             // 11. Principal Variation Search
             if move_count == 1 {
@@ -969,8 +969,8 @@ impl Position {
                 }
             }
 
+            ttable.prefetch(self.key_after(mv));
             self.push_move(mv, thread);
-            ttable.prefetch(self.key());
 
             let score: Score = -self.quiescence(thread, ttable, -beta, -alpha, child_pv);
             self.pop_move(thread);

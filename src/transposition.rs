@@ -294,13 +294,14 @@ impl TranspositionTable {
         self.age.store(new_age, Ordering::Relaxed);
     }
 
+    #[inline(always)]
     pub fn prefetch(&self, key: u64) {
         #[cfg(target_arch = "x86_64")]
         unsafe {
             use core::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
 
             let index: usize = self.index(key);
-            let ptr: *const i8 = &self.entries[index] as *const Cell as *const i8;
+            let ptr: *const i8 = self.entries.as_ptr().wrapping_add(index) as *const i8;
 
             _mm_prefetch::<_MM_HINT_T0>(ptr);
         }

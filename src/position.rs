@@ -23,8 +23,8 @@
 
 use crate::{config::MAX_PLY, eval, tables::CorrKeys, thread::Thread};
 use laura_core::{
-    AllMoves, BitBoard, Board, Color, Move, Piece, PieceType, enumerate_legal_moves,
-    get_bishop_attacks, get_king_attacks, get_knight_attacks, get_rook_attacks,
+    AllMoves, BitBoard, Board, Color, Move, Piece, PieceType, Zobrist, enumerate_legal_moves,
+    get_bishop_attacks, get_king_attacks, get_knight_attacks, get_pawn_attacks, get_rook_attacks,
 };
 use std::time::{Duration, Instant};
 
@@ -148,6 +148,36 @@ impl Position {
         self.push_board(board.make_move(mv));
 
         thread.push_move(piece, mv)
+    }
+
+    // Key of the position after mv, ignoring castling rights and en passant (they only
+    // make the guess wrong, never unsafe). Used to prefetch the TT before making the move.
+    #[inline(always)]
+    pub fn key_after(&self, mv: Move) -> u64 {
+        let board: &Board = self.board();
+        let mut key: Zobrist = board.zobrist;
+        key.hash_side();
+        if let Some(captured) = board.piece_on(mv.get_dest()) {
+            key.hash_piece(captured, mv.get_dest());
+        }
+        if let Some(piece) = board.piece_on(mv.get_src()) {
+            key.hash_piece(piece, mv.get_src());
+            key.hash_piece(
+                if mv.is_promotion() {
+                    mv.get_prom(board.side())
+                } else {
+                    piece
+                },
+                mv.get_dest(),
+            );
+        }
+        // laura_core only hashes the en passant square when a pawn can capture on it.
+        if let Some(square) = board.enpassant_square
+            && !(get_pawn_attacks(!board.side, square) & board.allied_pawns()).is_empty()
+        {
+            key.hash_enpassant(square);
+        }
+        key.0
     }
 
     #[inline(always)]
