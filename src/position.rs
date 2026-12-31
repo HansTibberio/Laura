@@ -33,7 +33,11 @@ use std::{
 
 fn perft<const DIV: bool>(board: &Board, depth: u8) -> u64 {
     let start: Instant = Instant::now();
-    let total_nodes: u64 = inner_perft::<DIV>(board, depth);
+    let total_nodes: u64 = if DIV {
+        divide(board, depth)
+    } else {
+        laura_core::perft(board, depth as usize)
+    };
     let duration: Duration = start.elapsed();
 
     let nps: f64 = total_nodes as f64 / duration.as_secs_f64();
@@ -42,37 +46,13 @@ fn perft<const DIV: bool>(board: &Board, depth: u8) -> u64 {
     total_nodes
 }
 
-#[allow(unused_assignments)]
-fn inner_perft<const DIV: bool>(board: &Board, depth: u8) -> u64 {
+fn divide(board: &Board, depth: u8) -> u64 {
     let mut total: u64 = 0;
 
-    if !DIV && depth <= 1 {
-        enumerate_legal_moves::<AllMoves, _>(board, |_| -> bool {
-            total += 1;
-            true
-        });
-        return total;
-    }
-
     enumerate_legal_moves::<AllMoves, _>(board, |mv| -> bool {
-        let mut nodes: u64 = 0;
-        if DIV && depth == 1 {
-            nodes = 1;
-        } else {
-            let board_res: Board = board.make_move(mv);
-            nodes = if depth == 1 {
-                1
-            } else {
-                inner_perft::<false>(&board_res, depth - 1)
-            };
-        }
-
+        let nodes: u64 = laura_core::perft(&board.make_move(mv), depth as usize - 1);
         total += nodes;
-
-        if DIV && nodes > 0 {
-            println!("{} -> {}", mv, nodes);
-        }
-
+        println!("{mv} -> {nodes}");
         true
     });
 
