@@ -964,7 +964,7 @@ impl Position {
 
                 // Quiescence SEE Pruning
                 // The picker already ran this SEE: only its bad captures fail it.
-                if move_count > 1 && picker.stage() == Stage::BadCaptures {
+                if picker.stage() == Stage::BadCaptures {
                     continue;
                 }
             }
